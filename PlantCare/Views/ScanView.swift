@@ -1,3 +1,11 @@
+//
+//  ScanView.swift
+//  PlantCare
+//
+//  Created by Omid Mohammad on 11.05.26.
+//
+
+
 import SwiftUI
 
 // Scan screen: AI-powered plant recognition

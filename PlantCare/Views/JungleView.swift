@@ -1,3 +1,11 @@
+//
+//  JungleView.swift
+//  PlantCare
+//
+//  Created by Omid Mohammad on 11.05.26.
+//
+
+
 import SwiftUI
 
 // Jungle screen: Digital plant collection
