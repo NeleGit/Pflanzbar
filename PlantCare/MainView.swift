@@ -14,22 +14,14 @@ struct MainView: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            // Content area: shows the selected tab's view
-            TabView(selection: $selectedTab) {
-                HomeView()
-                    .tag(0)
-
-                JungleView()
-                    .tag(1)
-
-                ScanView()
-                    .tag(2)
-
-                PlanView()
-                    .tag(3)
-
-                SettingsView()
-                    .tag(4)
+            // Content area: shows the view for the selected tab
+            switch selectedTab {
+            case 0: HomeView()
+            case 1: JungleView()
+            case 2: ScanView()
+            case 3: PlanView()
+            case 4: SettingsView()
+            default: HomeView()
             }
 
             // Custom Tab Bar with DarkGreen background
