@@ -1,3 +1,10 @@
+//
+//  HomeView.swift
+//  PlantCare
+//
+//  Created by Omid Mohammad on 11.05.26.
+//
+
 import SwiftUI
 
 // Home screen: Overview and quick actions
@@ -17,10 +24,11 @@ struct HomeView: View {
                 todaySection
             }
             .padding(.horizontal, 24)
-            .padding(.top, 58)
+            .padding(.top, 20)
             .padding(.bottom, 120)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(BackgroundView())
     }
 
     private var topBar: some View {
@@ -29,14 +37,11 @@ struct HomeView: View {
                 Text("PlantCare")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white.opacity(0.78))
-
                 Text("Guten Morgen")
                     .font(.system(size: 32, weight: .bold))
                     .foregroundColor(.white)
             }
-
             Spacer()
-
             Button {
                 // TODO: Open notifications.
             } label: {
@@ -59,26 +64,21 @@ struct HomeView: View {
                         .font(.system(size: 24, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
                         .fixedSize(horizontal: false, vertical: true)
-
                     Text("Starte mit den wichtigsten Aufgaben und halte deinen kleinen Dschungel gesund.")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(Color("DarkGreen").opacity(0.66))
                         .lineSpacing(2)
                 }
-
                 Spacer(minLength: 10)
-
                 ZStack {
                     Circle()
                         .fill(Color("HTWGreen").opacity(0.16))
-
                     Image(systemName: "leaf.fill")
                         .font(.system(size: 38, weight: .bold))
                         .foregroundColor(Color("HTWGreen"))
                 }
                 .frame(width: 74, height: 74)
             }
-
             HStack(spacing: 10) {
                 HomeMetric(value: "3", label: "offen")
                 HomeMetric(value: "7", label: "Pflanzen")
@@ -105,16 +105,13 @@ struct HomeView: View {
                 Text("Heute")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
-
                 Spacer()
-
                 Button("Plan öffnen") {
                     // TODO: Switch to plan tab after tab routing is shared.
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Color("HTWGreen"))
             }
-
             VStack(spacing: 10) {
                 ForEach(careTasks) { task in
                     HomeTaskRow(task: task)
@@ -141,7 +138,6 @@ private struct HomeMetric: View {
             Text(value)
                 .font(.system(size: 20, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
-
             Text(label)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color("DarkGreen").opacity(0.58))
@@ -172,12 +168,10 @@ private struct HomeActionButton: View {
                     .frame(width: 38, height: 38)
                     .background(tint.opacity(0.16))
                     .clipShape(Circle())
-
                 VStack(alignment: .leading, spacing: 3) {
                     Text(title)
                         .font(.system(size: 17, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
-
                     Text(subtitle)
                         .font(.system(size: 12, weight: .medium))
                         .foregroundColor(Color("DarkGreen").opacity(0.62))
@@ -204,19 +198,15 @@ private struct HomeTaskRow: View {
                 .frame(width: 42, height: 42)
                 .background(task.color.opacity(0.16))
                 .clipShape(Circle())
-
             VStack(alignment: .leading, spacing: 3) {
                 Text(task.title)
                     .font(.system(size: 16, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
-
                 Text(task.subtitle)
                     .font(.system(size: 13, weight: .medium))
                     .foregroundColor(Color("DarkGreen").opacity(0.58))
             }
-
             Spacer()
-
             Button {
                 // TODO: Mark task as done once persistence exists.
             } label: {
