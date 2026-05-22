@@ -5,12 +5,14 @@
 //  Created by Omid Mohammad on 11.05.26.
 //
 
+import CoreLocation
 import SwiftUI
 import UserNotifications
 
 // Root view with iOS 26 Liquid Glass tab navigation
 struct MainView: View {
     @State private var selectedTab: Int = 0
+    @State private var locationManager = CLLocationManager()
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -42,7 +44,10 @@ struct MainView: View {
 
     private func prepareNotificationPermissionPrompt() {
         UNUserNotificationCenter.current().getNotificationSettings { settings in
-            guard settings.authorizationStatus == .notDetermined else { return }
+            guard settings.authorizationStatus == .notDetermined else {
+                prepareLocationPermissionPrompt()
+                return
+            }
 
             requestNotificationPermission()
         }
@@ -53,7 +58,17 @@ struct MainView: View {
             if let error {
                 print("Notification permission request failed: \(error.localizedDescription)")
             }
+
+            DispatchQueue.main.async {
+                prepareLocationPermissionPrompt()
+            }
         }
+    }
+
+    private func prepareLocationPermissionPrompt() {
+        guard locationManager.authorizationStatus == .notDetermined else { return }
+
+        locationManager.requestWhenInUseAuthorization()
     }
 }
 
