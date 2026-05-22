@@ -149,21 +149,7 @@ struct ScanView: View {
         }
         // Plant card sheet (opens after successful scan)
         .sheet(isPresented: $showPlantCard) {
-            if let plant = identifiedPlant {
-                PlantCardSheet(
-                    plantName: plant.commonName,
-                    scientificName: plant.scientificName,
-                    imageURL: plant.imageURL,
-                    description: wikiDetail?.extract ?? "Lade Informationen...",
-                    wikiURL: "https://en.wikipedia.org/wiki/\(plant.scientificName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? plant.scientificName)",
-                    minLux: careMinLux,
-                    maxLux: careMaxLux,
-                    minTemp: careMinTemp,
-                    maxTemp: careMaxTemp,
-                    minHumidity: careMinHumid,
-                    maxHumidity: careMaxHumid
-                )
-            }
+            plantCardContent
         }
         // Handle camera photo
         .onChange(of: capturedImage) { _, newImage in
@@ -180,6 +166,27 @@ struct ScanView: View {
                     identifyPlant(image: image)
                 }
             }
+        }
+    }
+
+    // Extracted sheet content to help the compiler with type-checking
+    @ViewBuilder
+    private var plantCardContent: some View {
+        if let plant = identifiedPlant {
+            let wikiLink = "https://en.wikipedia.org/wiki/\(plant.scientificName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? plant.scientificName)"
+            PlantCardSheet(
+                plantName: plant.commonName,
+                scientificName: plant.scientificName,
+                imageURL: plant.imageURL,
+                description: wikiDetail?.extract ?? "Lade Informationen...",
+                wikiURL: wikiLink,
+                minLux: careMinLux,
+                maxLux: careMaxLux,
+                minTemp: careMinTemp,
+                maxTemp: careMaxTemp,
+                minHumidity: careMinHumid,
+                maxHumidity: careMaxHumid
+            )
         }
     }
 
