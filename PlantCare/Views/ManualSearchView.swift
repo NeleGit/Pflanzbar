@@ -15,6 +15,10 @@ struct ManualSearchView: View {
     @State private var results: [WikiSearchResult] = []
     // Loading state
     @State private var isLoading: Bool = false
+    // Selected plant for the detail sheet
+    @State private var selectedResult: WikiSearchResult?
+    @State private var plantDetail: WikiPlantDetail?
+    @State private var showPlantCard: Bool = false
     // Dismiss the sheet
     @Environment(\.dismiss) private var dismiss
 
@@ -74,7 +78,9 @@ struct ManualSearchView: View {
                 // Results list (suggestions)
                 if !results.isEmpty {
                     List(results) { result in
-                        NavigationLink(destination: PlantDetailView(pageId: result.pageId, plantName: result.title)) {
+                        Button {
+                            loadAndShowDetail(result: result)
+                        } label: {
                             VStack(alignment: .leading, spacing: 4) {
                                 Text(result.title)
                                     .font(.system(size: 16, weight: .semibold))
@@ -102,6 +108,18 @@ struct ManualSearchView: View {
                     }
                 }
             }
+            // Plant card sheet
+            .sheet(isPresented: $showPlantCard) {
+                if let detail = plantDetail {
+                    PlantCardSheet(
+                        plantName: detail.title,
+                        scientificName: detail.title,
+                        imageURL: detail.imageURL,
+                        description: detail.extract,
+                        wikiURL: "https://de.wikipedia.org/wiki/\(detail.title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? detail.title)"
+                    )
+                }
+            }
         }
     }
 
@@ -119,6 +137,19 @@ struct ManualSearchView: View {
                 results = []
             }
             isLoading = false
+        }
+    }
+
+    // Load detail and show the plant card sheet
+    private func loadAndShowDetail(result: WikiSearchResult) {
+        Task {
+            do {
+                plantDetail = try await service.getDetail(pageId: result.pageId)
+                showPlantCard = true
+            } catch {
+                plantDetail = WikiPlantDetail(title: result.title, extract: "Fehler beim Laden.", cultivationText: nil, imageURL: nil)
+                showPlantCard = true
+            }
         }
     }
 }
