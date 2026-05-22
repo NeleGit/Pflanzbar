@@ -8,6 +8,8 @@
 	<string>Pflanzbar uses the camera to scan and identify your plants.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
 	<string>Pflanzbar uses your location to adapt plant care reminders to your local conditions.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pflanzbar uses photo library access so you can choose plant photos for scanning.</string>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>remote-notification</string>

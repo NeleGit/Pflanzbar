@@ -9,6 +9,7 @@ import AVFoundation
 import CoreLocation
 import EventKit
 import Foundation
+import Photos
 import UserNotifications
 
 final class PermissionCoordinator: NSObject, CLLocationManagerDelegate {
@@ -32,6 +33,25 @@ final class PermissionCoordinator: NSObject, CLLocationManagerDelegate {
             if !granted {
                 print("Camera permission was not granted.")
             }
+        }
+    }
+
+    func requestPhotoLibraryPermissionIfNeeded(completion: @escaping (Bool) -> Void) {
+        let status = PHPhotoLibrary.authorizationStatus(for: .readWrite)
+
+        switch status {
+        case .authorized, .limited:
+            completion(true)
+        case .notDetermined:
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { newStatus in
+                DispatchQueue.main.async {
+                    completion(newStatus == .authorized || newStatus == .limited)
+                }
+            }
+        case .denied, .restricted:
+            completion(false)
+        @unknown default:
+            completion(false)
         }
     }
 

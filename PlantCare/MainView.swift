@@ -23,7 +23,7 @@ struct MainView: View {
             }
 
             Tab("Scan", systemImage: "camera", value: 2) {
-                ScanView()
+                ScanView(permissionCoordinator: permissionCoordinator)
             }
 
             Tab("Plan", systemImage: "calendar", value: 3) {
