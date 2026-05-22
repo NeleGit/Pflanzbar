@@ -2,9 +2,13 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
-	<key>UIBackgroundModes</key>
-	<array>
-		<string>remote-notification</string>
-	</array>
+	<key>NSCalendarsWriteOnlyAccessUsageDescription</key>
+	<string>Pflanzbar uses calendar access to add plant care reminders to your calendar.</string>
+	<key>NSCameraUsageDescription</key>
+	<string>Pflanzbar uses the camera to scan and identify your plants.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Pflanzbar uses your location to adapt plant care reminders to your local conditions.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Pflanzbar uses photo library access so you can choose plant photos for scanning.</string>
 </dict>
 </plist>

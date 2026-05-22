@@ -10,6 +10,7 @@ import SwiftUI
 // Root view with iOS 26 Liquid Glass tab navigation
 struct MainView: View {
     @State private var selectedTab: Int = 0
+    @State private var permissionCoordinator = PermissionCoordinator()
 
     var body: some View {
         TabView(selection: $selectedTab) {
@@ -22,7 +23,7 @@ struct MainView: View {
             }
 
             Tab("Scan", systemImage: "camera", value: 2) {
-                ScanView()
+                ScanView(permissionCoordinator: permissionCoordinator)
             }
 
             Tab("Plan", systemImage: "calendar", value: 3) {
@@ -34,6 +35,14 @@ struct MainView: View {
             }
         }
         .tint(Color("HTWGreen"))
+        .onAppear {
+            permissionCoordinator.requestStartupPermissions()
+        }
+        .onChange(of: selectedTab) { _, newTab in
+            guard newTab == 2 else { return }
+
+            permissionCoordinator.requestCameraPermissionIfNeeded()
+        }
     }
 }
 
