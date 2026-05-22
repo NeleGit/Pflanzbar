@@ -38,6 +38,11 @@ struct MainView: View {
         .onAppear {
             permissionCoordinator.requestStartupPermissions()
         }
+        .onChange(of: selectedTab) { _, newTab in
+            guard newTab == 2 else { return }
+
+            permissionCoordinator.requestCameraPermissionIfNeeded()
+        }
     }
 }
 

@@ -5,6 +5,7 @@
 //  Created by Nele Heß on 22.05.26.
 //
 
+import AVFoundation
 import CoreLocation
 import EventKit
 import Foundation
@@ -22,6 +23,16 @@ final class PermissionCoordinator: NSObject, CLLocationManagerDelegate {
 
     func requestStartupPermissions() {
         prepareNotificationPermissionPrompt()
+    }
+
+    func requestCameraPermissionIfNeeded() {
+        guard AVCaptureDevice.authorizationStatus(for: .video) == .notDetermined else { return }
+
+        AVCaptureDevice.requestAccess(for: .video) { granted in
+            if !granted {
+                print("Camera permission was not granted.")
+            }
+        }
     }
 
     private func prepareNotificationPermissionPrompt() {
