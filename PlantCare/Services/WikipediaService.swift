@@ -1,0 +1,125 @@
+//
+//  WikipediaService.swift
+//  PlantCare
+//
+//  Created by Omid Mohammad on 22.05.26.
+//
+
+import Foundation
+
+// Model for a Wikipedia search result
+struct WikiSearchResult: Identifiable {
+    let id = UUID()
+    let title: String
+    let description: String
+    let pageId: Int
+}
+
+// Model for detailed plant info from Wikipedia
+struct WikiPlantDetail {
+    let title: String
+    let extract: String
+    let cultivationText: String?
+    let imageURL: String?
+}
+
+// Service that communicates with the Wikipedia API (English)
+class WikipediaService {
+    private let userAgent = "PlantCareApp/1.0 (iOS; Uni-Projekt HTW Berlin)"
+
+    // Search for plants by name (German Wikipedia, filtered to plants)
+    func search(query: String) async throws -> [WikiSearchResult] {
+        let plantQuery = "\(query) Pflanze"
+        let encoded = plantQuery.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? plantQuery
+        let urlString = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=\(encoded)&format=json&srlimit=8"
+
+        guard let url = URL(string: urlString) else { return [] }
+
+        var request = URLRequest(url: url)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let queryResult = json?["query"] as? [String: Any]
+        let searchResults = queryResult?["search"] as? [[String: Any]] ?? []
+
+        return searchResults.map { item in
+            WikiSearchResult(
+                title: item["title"] as? String ?? "",
+                description: (item["snippet"] as? String ?? "").replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression),
+                pageId: item["pageid"] as? Int ?? 0
+            )
+        }
+    }
+
+    // Get detailed info for a specific page (German Wikipedia)
+    func getDetail(pageId: Int) async throws -> WikiPlantDetail {
+        let urlString = "https://de.wikipedia.org/w/api.php?action=query&pageids=\(pageId)&prop=extracts|pageimages&explaintext=1&piprop=original&pithumbsize=500&format=json"
+
+        guard let url = URL(string: urlString) else {
+            return WikiPlantDetail(title: "", extract: "", cultivationText: nil, imageURL: nil)
+        }
+
+        var request = URLRequest(url: url)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let queryResult = json?["query"] as? [String: Any]
+        let pages = queryResult?["pages"] as? [String: Any] ?? [:]
+        let page = pages["\(pageId)"] as? [String: Any] ?? [:]
+
+        let title = page["title"] as? String ?? ""
+        let extract = page["extract"] as? String ?? "Keine Beschreibung verfügbar."
+        let original = page["original"] as? [String: Any]
+        let imageURL = original?["source"] as? String
+
+        // Extract cultivation section if available
+        let cultivationText = extractSection(from: extract, section: "Kultur")
+            ?? extractSection(from: extract, section: "Pflege")
+            ?? extractSection(from: extract, section: "Nutzung")
+
+        return WikiPlantDetail(title: title, extract: extract, cultivationText: cultivationText, imageURL: imageURL)
+    }
+
+    // Get cultivation text from English Wikipedia by scientific name
+    func getCultivation(scientificName: String) async throws -> String? {
+        let encoded = scientificName.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? scientificName
+        let urlString = "https://en.wikipedia.org/w/api.php?action=query&titles=\(encoded)&prop=extracts|pageimages&explaintext=1&pithumbsize=500&format=json&redirects=1"
+
+        guard let url = URL(string: urlString) else { return nil }
+
+        var request = URLRequest(url: url)
+        request.setValue(userAgent, forHTTPHeaderField: "User-Agent")
+
+        let (data, _) = try await URLSession.shared.data(for: request)
+        let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
+        let queryResult = json?["query"] as? [String: Any]
+        let pages = queryResult?["pages"] as? [String: Any] ?? [:]
+
+        // Get the first page (we don't know the page ID)
+        guard let page = pages.values.first as? [String: Any],
+              let extract = page["extract"] as? String else {
+            return nil
+        }
+
+        return extractSection(from: extract, section: "Cultivation")
+    }
+
+    // Helper: Extract a specific section from Wikipedia plain text
+    private func extractSection(from text: String, section: String) -> String? {
+        let pattern = "== \(section) ==\n"
+        guard let startRange = text.range(of: pattern, options: .caseInsensitive) else { return nil }
+
+        let afterSection = text[startRange.upperBound...]
+
+        // Find the next section header
+        if let nextSection = afterSection.range(of: "\n== ", options: .caseInsensitive) {
+            let sectionText = String(afterSection[..<nextSection.lowerBound])
+            return sectionText.trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+
+        // No next section, return everything after
+        return String(afterSection).trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+}
