@@ -15,10 +15,27 @@ struct HomeView: View {
         HomeCareTask(icon: "leaf.fill", title: "Aloe prüfen", subtitle: "Küche", color: Color("HTWGreen"))
     ]
 
+    // Weather state
+    @State private var weather: WeatherData?
+    @StateObject private var locationManager = HomeLocationManager()
+    private let weatherService = WeatherService()
+
+    // Greeting based on time of day
+    private var greetingText: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 5..<12: return "Guten Morgen"
+        case 12..<17: return "Guten Tag"
+        case 17..<21: return "Guten Abend"
+        default: return "Gute Nacht"
+        }
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(alignment: .leading, spacing: 22) {
                 topBar
+                weatherCard
                 heroCard
                 quickActions
                 todaySection
@@ -29,6 +46,9 @@ struct HomeView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BackgroundView())
+        .task {
+            await loadWeather()
+        }
     }
 
     private var topBar: some View {
@@ -37,7 +57,7 @@ struct HomeView: View {
                 Text("PlantCare")
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundColor(.white.opacity(0.78))
-                Text("Guten Morgen")
+                Text(greetingText)
                     .font(.system(size: 32, weight: .bold))
                     .foregroundColor(.white)
             }
@@ -96,6 +116,58 @@ struct HomeView: View {
         HStack(spacing: 12) {
             HomeActionButton(icon: "camera.fill", title: "Scan", subtitle: "Pflanze erkennen", tint: Color("HTWGreen"))
             HomeActionButton(icon: "plus", title: "Neu", subtitle: "Pflanze hinzufügen", tint: Color("HTWOrange"))
+        }
+    }
+
+    // Weather card showing current conditions
+    private var weatherCard: some View {
+        HStack(spacing: 14) {
+            if let weather = weather {
+                Image(systemName: weather.icon)
+                    .font(.system(size: 28))
+                    .foregroundColor(Color("HTWOrange"))
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("\(Int(weather.temperature))°C")
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+                    Text("\(weather.condition) · \(locationManager.cityName ?? "")")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.6))
+                }
+
+                Spacer()
+
+                // Rain hint for outdoor plants
+                if weather.isRaining {
+                    Text("🌧 Outdoor-Pflanzen nicht gießen")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(Color("HTWBlue"))
+                }
+            } else {
+                ProgressView()
+                    .frame(maxWidth: .infinity)
+            }
+        }
+        .padding(16)
+        .background(Color.white.opacity(0.90))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    // Fetch weather using current location
+    private func loadWeather() async {
+        // Wait briefly for location
+        try? await Task.sleep(nanoseconds: 2_000_000_000)
+
+        let lat = locationManager.latitude ?? 52.457 // Default: Berlin
+        let lon = locationManager.longitude ?? 13.526
+
+        do {
+            weather = try await weatherService.fetchWeather(latitude: lat, longitude: lon)
+        } catch {
+            print("[Weather] Error: \(error)")
+            // Show fallback data so the UI doesn't spin forever
+            weather = WeatherData(temperature: 0, condition: "Nicht verfügbar", icon: "cloud.fill", isRaining: false)
         }
     }
 

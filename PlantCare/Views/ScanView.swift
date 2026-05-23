@@ -7,36 +7,45 @@
 
 import SwiftUI
 import PhotosUI
+import AVFoundation
 
-// Scan screen: AI-powered plant recognition
+// Scan screen: Live camera with capture, gallery, and manual search
 struct ScanView: View {
-    // Permission coordinator from MainView
     let permissionCoordinator: PermissionCoordinator
+
+    // Camera manager for live preview and photo capture
+    @StateObject private var cameraManager = CameraManager()
 
     // Controls sheets
     @State private var showManualSearch: Bool = false
-    @State private var showCamera: Bool = false
     @State private var showPlantCard: Bool = false
 
-    // Captured/selected image
-    @State private var capturedImage: UIImage?
     // Photo picker selection
     @State private var photoSelection: PhotosPickerItem?
 
-    // PlantNet identification result
+    // Captured image
+    @State private var capturedImage: UIImage?
+    // Freeze camera after capture
+    @State private var isFrozen: Bool = false
+
+    // PlantNet identification
     @State private var identifiedPlant: PlantModel?
     @State private var isIdentifying: Bool = false
     @State private var errorMessage: String?
+    @State private var showErrorAlert: Bool = false
 
-    // Wikipedia detail for the identified plant
+    // Wikipedia + Plantbook data for the card
     @State private var wikiDetail: WikiPlantDetail?
-    // Plantbook care values
     @State private var careMinLux: Int?
     @State private var careMaxLux: Int?
     @State private var careMinTemp: Int?
     @State private var careMaxTemp: Int?
     @State private var careMinHumid: Int?
     @State private var careMaxHumid: Int?
+    @State private var careMaxSoilMoist: Int?
+
+    // Camera permission state
+    @State private var cameraPermissionDenied: Bool = false
 
     private let plantNetService = PlantNetService()
     private let wikiService = WikipediaService()
@@ -44,117 +53,199 @@ struct ScanView: View {
 
     var body: some View {
         ZStack {
-            BackgroundView()
+            if cameraPermissionDenied {
+                // Camera denied: show fallback UI
+                BackgroundView()
 
-            VStack(spacing: 20) {
-                Spacer()
+                VStack(spacing: 20) {
+                    Spacer()
 
-                // Loading state
-                if isIdentifying {
-                    ProgressView("Pflanze wird erkannt...")
-                        .padding()
-                } else if let error = errorMessage {
-                    // Error state with manual search fallback
-                    VStack(spacing: 12) {
-                        Image(systemName: "exclamationmark.triangle")
-                            .font(.system(size: 40))
-                            .foregroundColor(Color("HTWOrange"))
-                        Text(error)
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(Color("DarkGreen").opacity(0.7))
-                            .multilineTextAlignment(.center)
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 50))
+                        .foregroundColor(Color("DarkGreen").opacity(0.4))
 
-                        Button("Manuelle Suche") {
-                            showManualSearch = true
-                            errorMessage = nil
+                    Text("Kamera-Zugriff nicht erlaubt")
+                        .font(.system(size: 20, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+
+                    Text("Aktiviere den Kamera-Zugriff in den iPhone-Einstellungen, um Pflanzen zu scannen.")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.6))
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 40)
+
+                    // Link to settings
+                    Button("Einstellungen öffnen") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) {
+                            UIApplication.shared.open(url)
                         }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color("HTWGreen"))
-                        .padding(.top, 8)
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color("HTWGreen"))
+
+                    Spacer()
+
+                    // Manual search + Gallery still available
+                    VStack(spacing: 12) {
+                        PhotosPicker(selection: $photoSelection, matching: .images) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "photo.on.rectangle")
+                                Text("Aus Galerie wählen")
+                            }
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(Color("Sand"))
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color("DarkGreen"))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
+
+                        Button {
+                            showManualSearch = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "magnifyingglass")
+                                Text("Pflanze eintippen")
+                            }
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .frame(maxWidth: .infinity)
+                            .padding()
+                            .background(Color("DarkGreen").opacity(0.1))
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        }
                     }
                     .padding(.horizontal, 24)
+                    .padding(.bottom, 100)
+                }
+            } else {
+                // Camera allowed: show live preview or frozen image
+                if isFrozen, let image = capturedImage {
+                    Image(uiImage: image)
+                        .resizable()
+                        .scaledToFill()
+                        .ignoresSafeArea()
                 } else {
-                    // Default state: camera icon
-                    Image(systemName: "camera.viewfinder")
-                        .font(.system(size: 80))
-                        .foregroundColor(Color("DarkGreen").opacity(0.3))
-                    Text("Scanne oder wähle ein Pflanzenfoto")
-                        .font(.system(size: 16, weight: .medium))
-                        .foregroundColor(Color("DarkGreen").opacity(0.5))
+                    CameraPreviewView(session: cameraManager.session)
+                        .ignoresSafeArea()
+                }
+
+            // Dark overlay for better button visibility
+            Color.black.opacity(0.3)
+                .ignoresSafeArea()
+
+            // Content overlay
+            VStack {
+                Spacer()
+
+                // Loading / Error state
+                if isIdentifying {
+                    ProgressView("Pflanze wird erkannt...")
+                        .tint(.white)
+                        .foregroundColor(.white)
+                        .padding()
+                        .background(Color.black.opacity(0.6))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                } else {
+                    // Default state: no error
                 }
 
                 Spacer()
 
-                // Action buttons
-                VStack(spacing: 12) {
-                    // Camera button
+                // Bottom action buttons
+                VStack(spacing: 14) {
+                    // Capture button (big circle)
                     Button {
-                        permissionCoordinator.requestCameraPermissionIfNeeded()
-                        showCamera = true
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "camera.fill")
-                            Text("Foto aufnehmen")
+                        cameraManager.capturePhoto { image in
+                            if let image = image {
+                                capturedImage = image
+                                isFrozen = true
+                                cameraManager.stop()
+                                identifyPlant(image: image)
+                            }
                         }
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color("Sand"))
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color("HTWGreen"))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    } label: {
+                        Circle()
+                            .fill(Color.white)
+                            .frame(width: 72, height: 72)
+                            .overlay(
+                                Circle()
+                                    .stroke(Color.white.opacity(0.5), lineWidth: 4)
+                                    .frame(width: 82, height: 82)
+                            )
                     }
 
-                    // Gallery button
-                    PhotosPicker(selection: $photoSelection, matching: .images) {
-                        HStack(spacing: 10) {
-                            Image(systemName: "photo.on.rectangle")
-                            Text("Aus Galerie wählen")
+                    // Gallery + Manual search row
+                    HStack(spacing: 16) {
+                        // Gallery button
+                        PhotosPicker(selection: $photoSelection, matching: .images) {
+                            HStack(spacing: 8) {
+                                Image(systemName: "photo.on.rectangle")
+                                Text("Galerie")
+                            }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            .background(Color.white.opacity(0.2))
+                            .clipShape(Capsule())
                         }
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color("Sand"))
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color("DarkGreen"))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                    }
 
-                    // Manual search button
-                    Button {
-                        showManualSearch = true
-                    } label: {
-                        HStack(spacing: 10) {
-                            Image(systemName: "magnifyingglass")
-                            Text("Pflanze eintippen")
+                        // Manual search button
+                        Button {
+                            showManualSearch = true
+                        } label: {
+                            HStack(spacing: 8) {
+                                Image(systemName: "magnifyingglass")
+                                Text("Eintippen")
+                            }
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(.white)
+                            .padding(.horizontal, 20)
+                            .padding(.vertical, 12)
+                            .background(Color.white.opacity(0.2))
+                            .clipShape(Capsule())
                         }
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color("DarkGreen").opacity(0.1))
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
                     }
                 }
-                .padding(.horizontal, 24)
-                .padding(.bottom, 100)
+                .padding(.bottom, 40)
             }
+            } // end else (camera allowed)
         }
-        // Camera full screen
-        .fullScreenCover(isPresented: $showCamera) {
-            CameraView(image: $capturedImage)
-                .ignoresSafeArea()
+        .tint(.red)
+        .preferredColorScheme(.light)
+        .onAppear {
+            checkCameraPermission()
+            cameraManager.start()
+        }
+        .onDisappear {
+            cameraManager.stop()
         }
         // Manual search sheet
         .sheet(isPresented: $showManualSearch) {
             ManualSearchView()
         }
-        // Plant card sheet (opens after successful scan)
-        .sheet(isPresented: $showPlantCard) {
-            plantCardContent
+        // Error alert when plant not recognized
+        .alert("Pflanze nicht erkannt", isPresented: $showErrorAlert) {
+            Button("Erneut versuchen", role: .cancel) {
+                isFrozen = false
+                capturedImage = nil
+                cameraManager.start()
+            }
+            Button("Manuelle Suche") {
+                showManualSearch = true
+            }
+        } message: {
+            Text(errorMessage ?? "Versuche es erneut oder nutze die manuelle Suche.")
         }
-        // Handle camera photo
-        .onChange(of: capturedImage) { _, newImage in
-            if let image = newImage {
-                identifyPlant(image: image)
+        // Plant card sheet
+        .sheet(isPresented: $showPlantCard, onDismiss: {
+            isFrozen = false
+            capturedImage = nil
+            cameraManager.start()
+        }) {
+            NavigationStack {
+                plantCardContent
             }
         }
         // Handle gallery photo
@@ -169,28 +260,42 @@ struct ScanView: View {
         }
     }
 
-    // Extracted sheet content to help the compiler with type-checking
+    // Extracted sheet content for compiler performance
     @ViewBuilder
     private var plantCardContent: some View {
         if let plant = identifiedPlant {
             let wikiLink = "https://en.wikipedia.org/wiki/\(plant.scientificName.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? plant.scientificName)"
-            PlantCardSheet(
+            PlantCardView(
                 plantName: plant.commonName,
                 scientificName: plant.scientificName,
                 imageURL: plant.imageURL,
-                description: wikiDetail?.extract ?? "Lade Informationen...",
+                description: wikiDetail?.extract ?? "Keine Beschreibung verfügbar.",
                 wikiURL: wikiLink,
                 minLux: careMinLux,
                 maxLux: careMaxLux,
                 minTemp: careMinTemp,
                 maxTemp: careMaxTemp,
                 minHumidity: careMinHumid,
-                maxHumidity: careMaxHumid
+                maxHumidity: careMaxHumid,
+                maxSoilMoist: careMaxSoilMoist
             )
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fertig") {
+                        showPlantCard = false
+                    }
+                }
+            }
         }
     }
 
-    // Send image to PlantNet, then fetch Wikipedia + Plantbook info, then show sheet
+    // Check if camera permission is denied
+    private func checkCameraPermission() {
+        let status = AVCaptureDevice.authorizationStatus(for: .video)
+        cameraPermissionDenied = (status == .denied || status == .restricted)
+    }
+
+    // Identify plant via PlantNet + fetch Wikipedia + Plantbook
     private func identifyPlant(image: UIImage) {
         isIdentifying = true
         errorMessage = nil
@@ -202,6 +307,7 @@ struct ScanView: View {
         careMaxTemp = nil
         careMinHumid = nil
         careMaxHumid = nil
+        careMaxSoilMoist = nil
 
         Task {
             do {
@@ -226,19 +332,20 @@ struct ScanView: View {
                             careMaxTemp = care.maxTemp
                             careMinHumid = care.minHumid
                             careMaxHumid = care.maxHumid
+                            careMaxSoilMoist = care.maxSoil
                         }
                     }
 
-                    // Open the plant card sheet
                     showPlantCard = true
                 } else {
-                    errorMessage = "Pflanze konnte nicht erkannt werden.\nVersuche die manuelle Suche."
+                    errorMessage = "Die Pflanze konnte nicht identifiziert werden."
+                    showErrorAlert = true
                 }
             } catch {
-                errorMessage = "Fehler: \(error.localizedDescription)\nVersuche die manuelle Suche."
+                errorMessage = "Fehler bei der Verbindung zum Server."
+                showErrorAlert = true
             }
             isIdentifying = false
-            capturedImage = nil
         }
     }
 }

@@ -31,7 +31,7 @@ struct BackgroundView: View {
             VStack {
                 Spacer()
                 Color("DarkGreen")
-                    .opacity(0.2)
+                    .opacity(0.3)
                     .frame(height: 100)
                     .blur(radius: 40)
             }

@@ -27,11 +27,10 @@ struct WikiPlantDetail {
 class WikipediaService {
     private let userAgent = "PlantCareApp/1.0 (iOS; Uni-Projekt HTW Berlin)"
 
-    // Search for plants by name (German Wikipedia, filtered to plants)
+    // Search for plants by name (English Wikipedia)
     func search(query: String) async throws -> [WikiSearchResult] {
-        let plantQuery = "\(query) Pflanze"
-        let encoded = plantQuery.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? plantQuery
-        let urlString = "https://de.wikipedia.org/w/api.php?action=query&list=search&srsearch=\(encoded)&format=json&srlimit=8"
+        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
+        let urlString = "https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=\(encoded)&format=json&srlimit=8"
 
         guard let url = URL(string: urlString) else { return [] }
 
@@ -52,9 +51,10 @@ class WikipediaService {
         }
     }
 
-    // Get detailed info for a specific page (German Wikipedia)
+    // Get detailed info for a specific page (English Wikipedia, full text)
     func getDetail(pageId: Int) async throws -> WikiPlantDetail {
-        let urlString = "https://de.wikipedia.org/w/api.php?action=query&pageids=\(pageId)&prop=extracts|pageimages&explaintext=1&piprop=original&pithumbsize=500&format=json"
+        // Use English Wikipedia for more plant content
+        let urlString = "https://en.wikipedia.org/w/api.php?action=query&pageids=\(pageId)&prop=extracts|pageimages&explaintext=1&piprop=original&pithumbsize=500&format=json&redirects=1"
 
         guard let url = URL(string: urlString) else {
             return WikiPlantDetail(title: "", extract: "", cultivationText: nil, imageURL: nil)
@@ -74,12 +74,20 @@ class WikipediaService {
         let original = page["original"] as? [String: Any]
         let imageURL = original?["source"] as? String
 
-        // Extract cultivation section if available
-        let cultivationText = extractSection(from: extract, section: "Kultur")
-            ?? extractSection(from: extract, section: "Pflege")
-            ?? extractSection(from: extract, section: "Nutzung")
+        // Extract relevant sections for plant care
+        let cultivationText = extractSection(from: extract, section: "Cultivation")
+            ?? extractSection(from: extract, section: "Care")
+            ?? extractSection(from: extract, section: "Growing")
+            ?? extractSection(from: extract, section: "Culture")
 
-        return WikiPlantDetail(title: title, extract: extract, cultivationText: cultivationText, imageURL: imageURL)
+        // Build a useful description: intro + cultivation
+        let intro = extractIntro(from: extract)
+        var usefulText = intro
+        if let cultivation = cultivationText {
+            usefulText += "\n\n**Cultivation:**\n" + cultivation
+        }
+
+        return WikiPlantDetail(title: title, extract: usefulText, cultivationText: cultivationText, imageURL: imageURL)
     }
 
     // Get cultivation text from English Wikipedia by scientific name
@@ -104,6 +112,14 @@ class WikipediaService {
         }
 
         return extractSection(from: extract, section: "Cultivation")
+    }
+
+    // Helper: Extract the intro (text before the first == section ==)
+    private func extractIntro(from text: String) -> String {
+        if let firstSection = text.range(of: "\n== ", options: .caseInsensitive) {
+            return String(text[..<firstSection.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        return text
     }
 
     // Helper: Extract a specific section from Wikipedia plain text

@@ -1,5 +1,5 @@
 //
-//  PlantCardSheet.swift
+//  PlantCardView.swift
 //  PlantCare
 //
 //  Created by Omid Mohammad on 22.05.26.
@@ -7,28 +7,25 @@
 
 import SwiftUI
 
-// Plant info card shown as iOS sheet after scan or search
-struct PlantCardSheet: View {
+// Plant info card as a navigable view (with back button)
+struct PlantCardView: View {
     let plantName: String
     let scientificName: String
     let imageURL: String?
     let description: String
     let wikiURL: String?
-
-    // Plantbook care values (optional)
     var minLux: Int?
     var maxLux: Int?
     var minTemp: Int?
     var maxTemp: Int?
     var minHumidity: Int?
     var maxHumidity: Int?
-
-    @Environment(\.dismiss) private var dismiss
+    var maxSoilMoist: Int?
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Plant image (top third)
+                // Plant image
                 plantImage
 
                 // Plant name
@@ -42,7 +39,7 @@ struct PlantCardSheet: View {
                         .italic()
                 }
 
-                // Care values from Plantbook
+                // Care values
                 if hasCareValues {
                     Divider()
                     careValuesSection
@@ -52,14 +49,11 @@ struct PlantCardSheet: View {
 
                 // About section
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Über die Pflanze")
+                    Text("About")
                         .font(.system(size: 18, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
 
-                    Text(description)
-                        .font(.system(size: 14, weight: .regular))
-                        .foregroundColor(Color("DarkGreen").opacity(0.75))
-                        .lineSpacing(4)
+                    FormattedWikiText(text: description)
                 }
 
                 // Wikipedia link
@@ -69,8 +63,8 @@ struct PlantCardSheet: View {
             .padding(.bottom, 40)
         }
         .background(BackgroundView())
-        .presentationDetents([.large, .medium])
-        .presentationDragIndicator(.visible)
+        .navigationTitle(plantName)
+        .navigationBarTitleDisplayMode(.inline)
     }
 
     // MARK: - Subviews
@@ -105,13 +99,13 @@ struct PlantCardSheet: View {
 
     private var careValuesSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Pflegebedürfnisse")
+            Text("Care Needs")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
 
             HStack(spacing: 12) {
-                if let minLux = minLux, let maxLux = maxLux {
-                    careCard(icon: "sun.max.fill", title: "Licht", value: "\(minLux)–\(maxLux) Lux", color: Color("HTWOrange"))
+                if let maxLux = maxLux {
+                    careCard(icon: "sun.max.fill", title: "Licht", value: lightLabel(maxLux: maxLux), color: Color("HTWOrange"))
                 }
                 if let minTemp = minTemp, let maxTemp = maxTemp {
                     careCard(icon: "thermometer.medium", title: "Temperatur", value: "\(minTemp)–\(maxTemp)°C", color: Color("HTWBlue"))
@@ -121,6 +115,13 @@ struct PlantCardSheet: View {
             if let minHumidity = minHumidity, let maxHumidity = maxHumidity {
                 HStack(spacing: 12) {
                     careCard(icon: "humidity.fill", title: "Feuchtigkeit", value: "\(minHumidity)–\(maxHumidity)%", color: Color("HTWGreen"))
+                    if let maxSoilMoist = maxSoilMoist {
+                        careCard(icon: "drop.fill", title: "Gießen", value: wateringLabel(maxSoilMoist: maxSoilMoist), color: Color("HTWBlue"))
+                    }
+                }
+            } else if let maxSoilMoist = maxSoilMoist {
+                HStack(spacing: 12) {
+                    careCard(icon: "drop.fill", title: "Gießen", value: wateringLabel(maxSoilMoist: maxSoilMoist), color: Color("HTWBlue"))
                 }
             }
         }
@@ -144,12 +145,30 @@ struct PlantCardSheet: View {
         }
     }
 
-    // Check if any care values are available
     private var hasCareValues: Bool {
-        minLux != nil || minTemp != nil || minHumidity != nil
+        minLux != nil || minTemp != nil || minHumidity != nil || maxSoilMoist != nil
     }
 
-    // Reusable care value card
+    // Convert Lux values to human-readable light level
+    private func lightLabel(maxLux: Int) -> String {
+        switch maxLux {
+        case 0..<2500: return "Schatten"
+        case 2500..<10000: return "Halbschatten"
+        case 10000..<25000: return "Hell"
+        default: return "Volle Sonne"
+        }
+    }
+
+    // Convert soil moisture to watering frequency
+    private func wateringLabel(maxSoilMoist: Int) -> String {
+        switch maxSoilMoist {
+        case 0..<20: return "Alle 10–14 Tage"
+        case 20..<40: return "Alle 5–7 Tage"
+        case 40..<60: return "Alle 3–5 Tage"
+        default: return "Alle 2–3 Tage"
+        }
+    }
+
     private func careCard(icon: String, title: String, value: String, color: Color) -> some View {
         VStack(spacing: 6) {
             Image(systemName: icon)
@@ -170,17 +189,20 @@ struct PlantCardSheet: View {
 }
 
 #Preview {
-    PlantCardSheet(
-        plantName: "Monstera",
-        scientificName: "Monstera deliciosa",
-        imageURL: nil,
-        description: "Die Monstera ist eine tropische Kletterpflanze.",
-        wikiURL: "https://de.wikipedia.org/wiki/Monstera",
-        minLux: 800,
-        maxLux: 15000,
-        minTemp: 12,
-        maxTemp: 32,
-        minHumidity: 30,
-        maxHumidity: 85
-    )
+    NavigationStack {
+        PlantCardView(
+            plantName: "Monstera",
+            scientificName: "Monstera deliciosa",
+            imageURL: nil,
+            description: "Die Monstera ist eine tropische Kletterpflanze.",
+            wikiURL: "https://en.wikipedia.org/wiki/Monstera_deliciosa",
+            minLux: 800,
+            maxLux: 15000,
+            minTemp: 12,
+            maxTemp: 32,
+            minHumidity: 30,
+            maxHumidity: 85,
+            maxSoilMoist: 45
+        )
+    }
 }
