@@ -7,22 +7,35 @@
 
 import SwiftUI
 
-// Manual search sheet: User types a plant name and sees suggestions
+// Manual search sheet: User types a plant name and sees suggestions from Plantbook
 struct ManualSearchView: View {
     // User input
     @State private var searchText: String = ""
-    // Search results from Wikipedia
-    @State private var results: [WikiSearchResult] = []
-    // Loading state
-    @State private var isLoading: Bool = false
-    // Selected plant for the detail sheet
-    @State private var selectedResult: WikiSearchResult?
-    @State private var plantDetail: WikiPlantDetail?
-    @State private var showPlantCard: Bool = false
+    // Search results from Plantbook (only plants)
+    @State private var results: [PlantbookSearchResult] = []
+    // Loading states
+    @State private var isSearching: Bool = false
+    @State private var isLoadingDetail: Bool = false
+    // Navigation to plant card
+    @State private var navigateToCard: Bool = false
+    // Plant card data
+    @State private var cardPlantName: String = ""
+    @State private var cardScientificName: String = ""
+    @State private var cardImageURL: String?
+    @State private var cardDescription: String = ""
+    @State private var cardWikiURL: String?
+    @State private var careMinLux: Int?
+    @State private var careMaxLux: Int?
+    @State private var careMinTemp: Int?
+    @State private var careMaxTemp: Int?
+    @State private var careMinHumid: Int?
+    @State private var careMaxHumid: Int?
+    @State private var careMaxSoilMoist: Int?
     // Dismiss the sheet
     @Environment(\.dismiss) private var dismiss
 
-    private let service = WikipediaService()
+    private let plantbookService = OpenPlantbookService()
+    private let wikiService = WikipediaService()
 
     var body: some View {
         NavigationStack {
@@ -35,7 +48,6 @@ struct ManualSearchView: View {
                         .onSubmit {
                             searchPlant()
                         }
-                    // Clear button
                     if !searchText.isEmpty {
                         Button {
                             searchText = ""
@@ -69,32 +81,49 @@ struct ManualSearchView: View {
                 .disabled(searchText.isEmpty)
                 .opacity(searchText.isEmpty ? 0.5 : 1.0)
 
-                // Loading indicator
-                if isLoading {
+                // Loading indicators
+                if isSearching {
                     ProgressView("Suche läuft...")
                         .padding(.top, 20)
                 }
 
-                // Results list (suggestions)
-                if !results.isEmpty {
+                if isLoadingDetail {
+                    ProgressView("Lade Pflanzeninfos...")
+                        .padding(.top, 20)
+                }
+
+                // Results list (only plants from Plantbook)
+                if !results.isEmpty && !isLoadingDetail {
                     List(results) { result in
                         Button {
-                            loadAndShowDetail(result: result)
+                            loadFullDetail(result: result)
                         } label: {
                             VStack(alignment: .leading, spacing: 4) {
-                                Text(result.title)
+                                Text(result.displayName)
                                     .font(.system(size: 16, weight: .semibold))
                                     .foregroundColor(Color("DarkGreen"))
-                                Text(result.description)
+                                Text(result.pid)
                                     .font(.system(size: 13))
                                     .foregroundColor(Color("DarkGreen").opacity(0.6))
-                                    .lineLimit(2)
                             }
                             .padding(.vertical, 4)
                         }
                     }
                     .listStyle(.plain)
                     .scrollContentBackground(.hidden)
+                }
+
+                // No results message
+                if !isSearching && results.isEmpty && !searchText.isEmpty && !isLoadingDetail {
+                    VStack(spacing: 8) {
+                        Text("Keine Pflanzen gefunden")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundColor(Color("DarkGreen").opacity(0.6))
+                        Text("Versuche einen anderen Namen (z.B. \"Monstera\")")
+                            .font(.system(size: 13))
+                            .foregroundColor(Color("DarkGreen").opacity(0.4))
+                    }
+                    .padding(.top, 30)
                 }
 
                 Spacer()
@@ -108,49 +137,96 @@ struct ManualSearchView: View {
                     }
                 }
             }
-            // Plant card sheet
-            .sheet(isPresented: $showPlantCard) {
-                if let detail = plantDetail {
-                    PlantCardSheet(
-                        plantName: detail.title,
-                        scientificName: detail.title,
-                        imageURL: detail.imageURL,
-                        description: detail.extract,
-                        wikiURL: "https://de.wikipedia.org/wiki/\(detail.title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? detail.title)"
-                    )
-                }
+            // Navigate to plant card (with back button)
+            .navigationDestination(isPresented: $navigateToCard) {
+                PlantCardView(
+                    plantName: cardPlantName,
+                    scientificName: cardScientificName,
+                    imageURL: cardImageURL,
+                    description: cardDescription,
+                    wikiURL: cardWikiURL,
+                    minLux: careMinLux,
+                    maxLux: careMaxLux,
+                    minTemp: careMinTemp,
+                    maxTemp: careMaxTemp,
+                    minHumidity: careMinHumid,
+                    maxHumidity: careMaxHumid,
+                    maxSoilMoist: careMaxSoilMoist
+                )
             }
         }
     }
 
-    // Call Wikipedia API to search for suggestions
+    // Search Plantbook for plant suggestions (only real plants)
     private func searchPlant() {
         guard !searchText.isEmpty else { return }
-        isLoading = true
+        isSearching = true
         results = []
 
         Task {
             do {
-                let searchResults = try await service.search(query: searchText)
-                results = searchResults
+                results = try await plantbookService.search(query: searchText)
             } catch {
+                print("[ManualSearch] Plantbook search error: \(error)")
                 results = []
             }
-            isLoading = false
+            isSearching = false
         }
     }
 
-    // Load detail and show the plant card sheet
-    private func loadAndShowDetail(result: WikiSearchResult) {
+    // Load Plantbook detail + Wikipedia text, then navigate to card
+    private func loadFullDetail(result: PlantbookSearchResult) {
+        isLoadingDetail = true
+        resetCardData()
+
         Task {
+            // Fetch Plantbook care values
             do {
-                plantDetail = try await service.getDetail(pageId: result.pageId)
-                showPlantCard = true
+                let care = try await plantbookService.getDetail(pid: result.pid)
+                careMinLux = care.minLux
+                careMaxLux = care.maxLux
+                careMinTemp = care.minTemp
+                careMaxTemp = care.maxTemp
+                careMinHumid = care.minHumid
+                careMaxHumid = care.maxHumid
+                careMaxSoilMoist = care.maxSoil
+                cardImageURL = care.imageURL
             } catch {
-                plantDetail = WikiPlantDetail(title: result.title, extract: "Fehler beim Laden.", cultivationText: nil, imageURL: nil)
-                showPlantCard = true
+                print("[ManualSearch] Plantbook detail error: \(error)")
             }
+
+            // Set plant name
+            cardPlantName = result.displayName
+            cardScientificName = result.pid
+
+            // Fetch Wikipedia description
+            let wikiResults = try? await wikiService.search(query: result.displayName)
+            if let firstWiki = wikiResults?.first {
+                let detail = try? await wikiService.getDetail(pageId: firstWiki.pageId)
+                cardDescription = detail?.extract ?? "Keine Beschreibung verfügbar."
+                cardWikiURL = "https://en.wikipedia.org/wiki/\(firstWiki.title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? firstWiki.title)"
+            } else {
+                cardDescription = "Keine Wikipedia-Beschreibung gefunden."
+            }
+
+            isLoadingDetail = false
+            navigateToCard = true
         }
+    }
+
+    private func resetCardData() {
+        cardPlantName = ""
+        cardScientificName = ""
+        cardImageURL = nil
+        cardDescription = ""
+        cardWikiURL = nil
+        careMinLux = nil
+        careMaxLux = nil
+        careMinTemp = nil
+        careMaxTemp = nil
+        careMinHumid = nil
+        careMaxHumid = nil
+        careMaxSoilMoist = nil
     }
 }
 
