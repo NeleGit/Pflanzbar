@@ -126,7 +126,7 @@ struct ScanView: View {
                         .scaledToFill()
                         .ignoresSafeArea()
                 } else {
-                    CameraPreviewView(session: cameraManager.session)
+                    CameraPreviewView(session: cameraManager.session, cameraManager: cameraManager)
                         .ignoresSafeArea()
                 }
 

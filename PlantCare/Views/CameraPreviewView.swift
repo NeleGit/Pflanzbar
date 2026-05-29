@@ -9,18 +9,49 @@ import SwiftUI
 import AVFoundation
 import Combine
 
-// Live camera preview using AVCaptureSession
+// Live camera preview using AVCaptureSession with pinch-to-zoom
 struct CameraPreviewView: UIViewRepresentable {
     let session: AVCaptureSession
+    let cameraManager: CameraManager
 
     func makeUIView(context: Context) -> VideoPreviewView {
         let view = VideoPreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill
+
+        // Add pinch gesture for zoom
+        let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePinch(_:)))
+        view.addGestureRecognizer(pinch)
+
         return view
     }
 
     func updateUIView(_ uiView: VideoPreviewView, context: Context) {}
+
+    func makeCoordinator() -> Coordinator {
+        Coordinator(cameraManager: cameraManager)
+    }
+
+    class Coordinator: NSObject {
+        let cameraManager: CameraManager
+        private var lastZoomFactor: CGFloat = 1.0
+
+        init(cameraManager: CameraManager) {
+            self.cameraManager = cameraManager
+        }
+
+        @objc func handlePinch(_ gesture: UIPinchGestureRecognizer) {
+            switch gesture.state {
+            case .began:
+                lastZoomFactor = cameraManager.currentZoom
+            case .changed:
+                let newZoom = lastZoomFactor * gesture.scale
+                cameraManager.setZoom(newZoom)
+            default:
+                break
+            }
+        }
+    }
 }
 
 // Custom UIView that uses AVCaptureVideoPreviewLayer as its layer
@@ -41,6 +72,8 @@ class CameraManager: NSObject, ObservableObject {
     private var completion: ((UIImage?) -> Void)?
 
     @Published var isReady: Bool = false
+    @Published var currentZoom: CGFloat = 1.0
+    private var device: AVCaptureDevice?
 
     override init() {
         super.init()
@@ -60,6 +93,8 @@ class CameraManager: NSObject, ObservableObject {
             session.commitConfiguration()
             return
         }
+
+        self.device = device
 
         if session.canAddInput(input) {
             session.addInput(input)
@@ -103,6 +138,25 @@ class CameraManager: NSObject, ObservableObject {
             if self.session.isRunning {
                 self.session.stopRunning()
             }
+        }
+    }
+
+    // Set camera zoom level
+    func setZoom(_ factor: CGFloat) {
+        guard let device = device else { return }
+        let minZoom: CGFloat = 1.0
+        let maxZoom = min(device.activeFormat.videoMaxZoomFactor, 10.0)
+        let clamped = max(minZoom, min(factor, maxZoom))
+
+        do {
+            try device.lockForConfiguration()
+            device.videoZoomFactor = clamped
+            device.unlockForConfiguration()
+            DispatchQueue.main.async {
+                self.currentZoom = clamped
+            }
+        } catch {
+            print("[Camera] Zoom error: \(error)")
         }
     }
 
