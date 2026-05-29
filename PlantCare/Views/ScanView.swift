@@ -126,13 +126,14 @@ struct ScanView: View {
                         .scaledToFill()
                         .ignoresSafeArea()
                 } else {
-                    CameraPreviewView(session: cameraManager.session)
+                    CameraPreviewView(session: cameraManager.session, cameraManager: cameraManager)
                         .ignoresSafeArea()
                 }
 
-            // Dark overlay for better button visibility
+            // Dark overlay for better button visibility (allows touches through)
             Color.black.opacity(0.3)
                 .ignoresSafeArea()
+                .allowsHitTesting(false)
 
             // Content overlay
             VStack {
