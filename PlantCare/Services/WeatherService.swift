@@ -14,6 +14,7 @@ struct WeatherData {
     let condition: String
     let icon: String
     let isRaining: Bool
+    let isThunderstorm: Bool
 }
 
 // Service that fetches weather using Open-Meteo API (free, no key needed)
@@ -36,12 +37,14 @@ class WeatherService {
         let isDay = (current["is_day"] as? Int ?? 1) == 1
 
         let isRaining = [51, 53, 55, 61, 63, 65, 80, 81, 82].contains(weatherCode)
+        let isThunderstorm = [95, 96, 99].contains(weatherCode)
 
         return WeatherData(
             temperature: temperature,
             condition: conditionText(code: weatherCode),
             icon: conditionIcon(code: weatherCode, isDay: isDay),
-            isRaining: isRaining
+            isRaining: isRaining,
+            isThunderstorm: isThunderstorm
         )
     }
 

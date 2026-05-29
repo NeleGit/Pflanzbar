@@ -138,8 +138,12 @@ struct HomeView: View {
 
                 Spacer()
 
-                // Rain hint for outdoor plants
-                if weather.isRaining {
+                // Weather warnings for outdoor plants
+                if weather.isThunderstorm {
+                    Text("⚡ Gewitter – Pflanzen reinholen!")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundColor(.red)
+                } else if weather.isRaining {
                     Text("🌧 Outdoor-Pflanzen nicht gießen")
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(Color("HTWBlue"))
@@ -167,7 +171,7 @@ struct HomeView: View {
         } catch {
             print("[Weather] Error: \(error)")
             // Show fallback data so the UI doesn't spin forever
-            weather = WeatherData(temperature: 0, condition: "Nicht verfügbar", icon: "cloud.fill", isRaining: false)
+            weather = WeatherData(temperature: 0, condition: "Nicht verfügbar", icon: "cloud.fill", isRaining: false, isThunderstorm: false)
         }
     }
 
