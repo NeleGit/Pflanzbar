@@ -18,7 +18,7 @@ struct MainView: View {
                 HomeView()
             }
 
-            Tab("Jungle", systemImage: "leaf", value: 1) {
+            Tab("Entdecken", systemImage: "safari", value: 1) {
                 JungleView()
             }
 
@@ -26,7 +26,7 @@ struct MainView: View {
                 ScanView(permissionCoordinator: permissionCoordinator)
             }
 
-            Tab("Plan", systemImage: "calendar", value: 3) {
+            Tab("Sammlung", systemImage: "camera.macro", value: 3) {
                 PlanView()
             }
 
