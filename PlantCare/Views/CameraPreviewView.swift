@@ -18,6 +18,7 @@ struct CameraPreviewView: UIViewRepresentable {
         let view = VideoPreviewView()
         view.previewLayer.session = session
         view.previewLayer.videoGravity = .resizeAspectFill
+        view.isUserInteractionEnabled = true
 
         // Add pinch gesture for zoom
         let pinch = UIPinchGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.handlePinch(_:)))

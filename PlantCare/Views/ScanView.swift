@@ -130,9 +130,10 @@ struct ScanView: View {
                         .ignoresSafeArea()
                 }
 
-            // Dark overlay for better button visibility
+            // Dark overlay for better button visibility (allows touches through)
             Color.black.opacity(0.3)
                 .ignoresSafeArea()
+                .allowsHitTesting(false)
 
             // Content overlay
             VStack {
