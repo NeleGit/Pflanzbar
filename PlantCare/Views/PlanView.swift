@@ -5,11 +5,13 @@
 //  Created by Omid Mohammad on 11.05.26.
 //
 
+import SwiftData
 import SwiftUI
 
 // Collection screen: Shows saved plants grouped by room
 struct PlanView: View {
     var onScanRequested: () -> Void = { }
+    @Query(sort: \CollectionPlantItem.addedAt, order: .reverse) private var collectionItems: [CollectionPlantItem]
 
     // Placeholder plant data (will be replaced with persistence later)
     @State private var plants: [SavedPlant] = [
@@ -19,17 +21,30 @@ struct PlanView: View {
         SavedPlant(name: "Basilikum", nickname: nil, room: "Küche", nextWatering: "Heute", nextFertilizing: "In 3 Tagen", imageURL: nil)
     ]
 
+    private var displayedPlants: [SavedPlant] {
+        plants + collectionItems.map { item in
+            SavedPlant(
+                name: item.plantName,
+                nickname: nil,
+                room: item.room,
+                nextWatering: item.nextWatering,
+                nextFertilizing: item.nextFertilizing,
+                imageURL: item.imageURL
+            )
+        }
+    }
+
     // Placeholder counts
     private var dueTodayCount: Int {
-        plants.filter { $0.nextWatering == "Heute" }.count
+        displayedPlants.filter { $0.nextWatering == "Heute" }.count
     }
     private var dueThisWeekCount: Int {
-        plants.count
+        displayedPlants.count
     }
 
     // Group plants by room
     private var plantsByRoom: [String: [SavedPlant]] {
-        Dictionary(grouping: plants, by: { $0.room ?? "Sonstige" })
+        Dictionary(grouping: displayedPlants, by: { $0.room ?? "Sonstige" })
     }
 
     var body: some View {
@@ -38,7 +53,7 @@ struct PlanView: View {
                 // Header inside oval area
                 headerSection
 
-                if plants.isEmpty {
+                if displayedPlants.isEmpty {
                     emptyCollectionState
                 } else {
                     // Watering reminder boxes

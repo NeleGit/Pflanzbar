@@ -5,6 +5,7 @@
 //  Created by Omid Mohammad on 21.04.26.
 //
 
+import SwiftData
 import SwiftUI
 
 @main
@@ -28,5 +29,6 @@ struct PlantCareApp: App {
                 MainView()
             }
         }
+        .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self])
     }
 }
