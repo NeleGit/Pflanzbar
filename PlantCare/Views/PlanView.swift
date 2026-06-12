@@ -12,8 +12,19 @@ import TipKit
 // Collection screen: Shows saved plants grouped by room
 struct PlanView: View {
     var onScanRequested: () -> Void = { }
+<<<<<<< HEAD
     @EnvironmentObject var plantStorage: PlantStorageService
     private let collectionTip = CollectionTip()
+=======
+
+    // Placeholder plant data (will be replaced with persistence later)
+    @State private var plants: [SavedPlant] = [
+        SavedPlant(name: "Monstera", nickname: "Monsti", room: "Wohnzimmer", nextWatering: "Heute", nextFertilizing: "In 5 Tagen", imageURL: nil),
+        SavedPlant(name: "Aloe Vera", nickname: nil, room: "Wohnzimmer", nextWatering: "Morgen", nextFertilizing: "In 2 Wochen", imageURL: nil),
+        SavedPlant(name: "Ficus", nickname: "Fifi", room: "Schlafzimmer", nextWatering: "In 3 Tagen", nextFertilizing: "In 1 Woche", imageURL: nil),
+        SavedPlant(name: "Basilikum", nickname: nil, room: "Küche", nextWatering: "Heute", nextFertilizing: "In 3 Tagen", imageURL: nil)
+    ]
+>>>>>>> 7b3ff7d (added view for empty collection)
 
     // Add room alert
     @State private var showAddRoom: Bool = false
@@ -58,6 +69,7 @@ struct PlanView: View {
                     .padding(.top, 20)
                     .padding(.bottom, 12)
 
+<<<<<<< HEAD
                 if plantStorage.plants.isEmpty {
                     // Empty state inside the normal layout
                     VStack(spacing: 16) {
@@ -223,6 +235,17 @@ struct PlanView: View {
                     .environment(\.editMode, .constant(isEditMode ? .active : .inactive))
                     .onAppear {
                         expandedRooms = Set(allRooms)
+=======
+                if plants.isEmpty {
+                    emptyCollectionState
+                } else {
+                    // Watering reminder boxes
+                    wateringReminders
+
+                    // Plants grouped by room
+                    ForEach(plantsByRoom.keys.sorted(), id: \.self) { room in
+                        roomSection(room: room, plants: plantsByRoom[room] ?? [])
+>>>>>>> 7b3ff7d (added view for empty collection)
                     }
                 }
             }
@@ -319,7 +342,11 @@ struct PlanView: View {
                     Label("Pflanze hinzufügen", systemImage: "leaf.fill")
                 }
                 Button {
+<<<<<<< HEAD
                     showAddRoom = true
+=======
+                    onScanRequested()
+>>>>>>> 7b3ff7d (added view for empty collection)
                 } label: {
                     Label("Raum erstellen", systemImage: "plus.rectangle")
                 }
@@ -334,6 +361,194 @@ struct PlanView: View {
         }
     }
 
+<<<<<<< HEAD
+=======
+    // MARK: - Empty State
+
+    private var emptyCollectionState: some View {
+        VStack(spacing: 28) {
+            Spacer(minLength: 18)
+
+            VStack(spacing: 20) {
+                emptyPlantIllustration
+
+                VStack(spacing: 10) {
+                    Text("Deine Sammlung ist noch leer")
+                        .font(.system(size: 21, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .multilineTextAlignment(.center)
+
+                    Text("Scanne deine erste Pflanze und erstelle deine persönliche Sammlung.")
+                        .font(.system(size: 16, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.72))
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .frame(maxWidth: 290)
+                }
+
+                Button {
+                    onScanRequested()
+                } label: {
+                    Label("Erste Pflanze scannen", systemImage: "plus")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color("HTWGreen"))
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 15)
+                        .background(Color.white.opacity(0.72))
+                        .clipShape(Capsule())
+                        .shadow(color: Color("DarkGreen").opacity(0.14), radius: 12, x: 0, y: 8)
+                }
+                .buttonStyle(.plain)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, 12)
+
+            VStack(alignment: .leading, spacing: 14) {
+                Text("So funktioniert’s")
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+
+                VStack(spacing: 0) {
+                    emptyStep(icon: "camera", title: "1. Pflanze scannen", text: "Nutze die Kamera, um deine Pflanze zu erkennen.")
+                    Divider().padding(.leading, 78)
+                    emptyStep(icon: "leaf", title: "2. Zur Sammlung hinzufügen", text: "Speichere die Pflanze in deiner persönlichen Sammlung.")
+                    Divider().padding(.leading, 78)
+                    emptyStep(icon: "heart", title: "3. Besser pflegen", text: "Behalte den Überblick und erhalte individuelle Pflegetipps.")
+                }
+                .background(Color.white.opacity(0.62))
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .shadow(color: Color("DarkGreen").opacity(0.08), radius: 14, x: 0, y: 8)
+            }
+        }
+    }
+
+    private var emptyPlantIllustration: some View {
+        ZStack {
+            Circle()
+                .fill(Color("HTWGreen").opacity(0.14))
+                .frame(width: 112, height: 112)
+                .offset(y: 12)
+
+            VStack(spacing: 0) {
+                Image(systemName: "camera.macro")
+                    .font(.system(size: 60, weight: .light))
+                    .foregroundColor(Color("DarkGreen").opacity(0.72))
+                    .padding(.bottom, -2)
+
+                RoundedRectangle(cornerRadius: 8)
+                    .fill(Color("DarkGreen"))
+                    .frame(width: 74, height: 48)
+                    .overlay(alignment: .top) {
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(Color("DarkGreen").opacity(0.92))
+                            .frame(width: 86, height: 15)
+                            .offset(y: -6)
+                    }
+            }
+
+            Button {
+                onScanRequested()
+            } label: {
+                Circle()
+                    .fill(Color.white.opacity(0.8))
+                    .frame(width: 58, height: 58)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 26, weight: .medium))
+                            .foregroundColor(Color("HTWGreen"))
+                    }
+                    .shadow(color: Color("DarkGreen").opacity(0.12), radius: 8, x: 0, y: 4)
+            }
+            .buttonStyle(.plain)
+            .offset(x: 58, y: 46)
+        }
+        .frame(height: 160)
+    }
+
+    private func emptyStep(icon: String, title: String, text: String) -> some View {
+        HStack(spacing: 16) {
+            Circle()
+                .fill(Color("HTWGreen").opacity(0.12))
+                .frame(width: 48, height: 48)
+                .overlay {
+                    Image(systemName: icon)
+                        .font(.system(size: 21, weight: .medium))
+                        .foregroundColor(Color("HTWGreen"))
+                }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+
+                Text(text)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(Color("DarkGreen").opacity(0.72))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 16)
+    }
+
+    // MARK: - Watering Reminders
+
+    private var wateringReminders: some View {
+        HStack(spacing: 12) {
+            // Today due
+            reminderBox(
+                icon: "drop.fill",
+                title: "Heute fällig",
+                count: dueTodayCount,
+                color: Color("HTWBlue")
+            )
+            // This week
+            reminderBox(
+                icon: "calendar",
+                title: "Diese Woche",
+                count: dueThisWeekCount,
+                color: Color("HTWGreen")
+            )
+        }
+    }
+
+    private func reminderBox(icon: String, title: String, count: Int, color: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 20))
+                .foregroundColor(color)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(Color("DarkGreen").opacity(0.6))
+                Text("\(count)")
+                    .font(.system(size: 20, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(14)
+        .background(Color.white.opacity(0.85))
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+    }
+
+    // MARK: - Room Section
+
+    private func roomSection(room: String, plants: [SavedPlant]) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(room)
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+
+            ForEach(plants) { plant in
+                plantRow(plant: plant)
+            }
+        }
+    }
+
+>>>>>>> 7b3ff7d (added view for empty collection)
     // MARK: - Plant Row
 
     private func plantRow(plant: SavedPlantData) -> some View {
