@@ -25,11 +25,94 @@ struct PlantCardView: View {
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 20) {
-                // Plant image
-                plantImage
+                // Action buttons at the top
+                HStack(spacing: 12) {
+                    // Add to collection button
+                    Button {
+                        // TODO: Add to collection
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus")
+                            Text("Zur Sammlung")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .glassEffect(.regular.tint(Color("HTWGreen").opacity(0.3)), in: .capsule)
+                    }
 
-                // Plant name
-                VStack(alignment: .leading, spacing: 4) {
+                    // Wishlist button
+                    Button {
+                        // TODO: Add to wishlist
+                    } label: {
+                        Image(systemName: "bookmark")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .padding(10)
+                            .glassEffect(.regular.tint(Color("HTWGreen").opacity(0.3)), in: .circle)
+                    }
+
+                    Spacer()
+                }
+
+                // Plant image (full width, fade at bottom)
+                ZStack(alignment: .bottom) {
+                    if let imageURL = imageURL, let url = URL(string: imageURL) {
+                        AsyncImage(url: url) { image in
+                            image
+                                .resizable()
+                                .scaledToFill()
+                                .frame(maxWidth: .infinity, maxHeight: 280)
+                                .clipped()
+                                .mask(
+                                    Rectangle()
+                                        .fill(Color.black)
+                                        .mask(
+                                            LinearGradient(
+                                                stops: [
+                                                    .init(color: .clear, location: 0.0),
+                                                    .init(color: .black, location: 0.08),
+                                                    .init(color: .black, location: 0.92),
+                                                    .init(color: .clear, location: 1.0)
+                                                ],
+                                                startPoint: .leading,
+                                                endPoint: .trailing
+                                            )
+                                        )
+                                        .mask(
+                                            LinearGradient(
+                                                stops: [
+                                                    .init(color: .clear, location: 0.0),
+                                                    .init(color: .black, location: 0.08),
+                                                    .init(color: .black, location: 0.85),
+                                                    .init(color: .clear, location: 1.0)
+                                                ],
+                                                startPoint: .top,
+                                                endPoint: .bottom
+                                            )
+                                        )
+                                )
+                        } placeholder: {
+                            Rectangle()
+                                .fill(Color("HTWGreen").opacity(0.1))
+                                .frame(maxWidth: .infinity, maxHeight: 280)
+                                .overlay(ProgressView())
+                        }
+                    } else {
+                        Rectangle()
+                            .fill(Color("HTWGreen").opacity(0.1))
+                            .frame(maxWidth: .infinity, maxHeight: 280)
+                            .overlay(
+                                Image(systemName: "leaf.fill")
+                                    .font(.system(size: 60))
+                                    .foregroundColor(Color("HTWGreen").opacity(0.4))
+                            )
+                    }
+                }
+
+                // Plant name + status below image
+                VStack(alignment: .leading, spacing: 6) {
                     Text(plantName)
                         .font(.system(size: 26, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
@@ -37,6 +120,15 @@ struct PlantCardView: View {
                         .font(.system(size: 15, weight: .medium))
                         .foregroundColor(Color("DarkGreen").opacity(0.6))
                         .italic()
+                    HStack(spacing: 4) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(Color("HTWGreen"))
+                        Text("Erfolgreich erkannt")
+                            .font(.system(size: 14, weight: .medium))
+                            .foregroundColor(Color("HTWGreen"))
+                    }
+                    .padding(.top, 2)
                 }
 
                 // Care values
@@ -62,7 +154,7 @@ struct PlantCardView: View {
             .padding(24)
             .padding(.bottom, 40)
         }
-        .background(BackgroundView())
+        .background(Color("Sand").ignoresSafeArea())
         .navigationTitle(plantName)
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -98,32 +190,216 @@ struct PlantCardView: View {
     }
 
     private var careValuesSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Care Needs")
+        VStack(alignment: .leading, spacing: 0) {
+            Text("Pflege auf einen Blick")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
+                .padding(.bottom, 12)
 
-            HStack(spacing: 12) {
-                if let maxLux = maxLux {
-                    careCard(icon: "sun.max.fill", title: "Licht", value: lightLabel(maxLux: maxLux), color: Color("HTWOrange"))
+            VStack(spacing: 0) {
+                // Difficulty
+                careRow(
+                    iconName: "leaf.fill",
+                    iconColor: Color("HTWGreen"),
+                    iconBg: Color("HTWGreen").opacity(0.15),
+                    title: "Schwierigkeitsgrad",
+                    value: difficultyLabel,
+                    valueColor: Color("DarkGreen"),
+                    level: difficultyLevel,
+                    indicatorType: .bar
+                )
+
+                Divider().padding(.leading, 60)
+
+                // Water need
+                if maxSoilMoist != nil {
+                    careRow(
+                        iconName: "drop.fill",
+                        iconColor: .blue,
+                        iconBg: Color.blue.opacity(0.12),
+                        title: "Wasserbedarf",
+                        value: wateringLabel(maxSoilMoist: maxSoilMoist!),
+                        valueColor: .blue,
+                        level: waterLevel,
+                        indicatorType: .drop
+                    )
+
+                    Divider().padding(.leading, 60)
                 }
+
+                // Light need
+                if maxLux != nil {
+                    careRow(
+                        iconName: "sun.max.fill",
+                        iconColor: .orange,
+                        iconBg: Color.orange.opacity(0.12),
+                        title: "Lichtbedarf",
+                        value: lightLabel(maxLux: maxLux!),
+                        valueColor: .orange,
+                        level: lightLevel,
+                        indicatorType: .sun
+                    )
+
+                    Divider().padding(.leading, 60)
+                }
+
+                // Humidity
+                if let maxHumidity = maxHumidity {
+                    careRow(
+                        iconName: "humidity.fill",
+                        iconColor: .cyan,
+                        iconBg: Color.cyan.opacity(0.12),
+                        title: "Feuchtigkeit",
+                        value: humidityLabel(maxHumidity: maxHumidity),
+                        valueColor: .cyan,
+                        level: humidityLevel,
+                        indicatorType: .drop
+                    )
+
+                    Divider().padding(.leading, 60)
+                }
+
+                // Temperature
                 if let minTemp = minTemp, let maxTemp = maxTemp {
-                    careCard(icon: "thermometer.medium", title: "Temperatur", value: "\(minTemp)–\(maxTemp)°C", color: Color("HTWBlue"))
+                    careRow(
+                        iconName: "thermometer.medium",
+                        iconColor: .red,
+                        iconBg: Color.red.opacity(0.12),
+                        title: "Temperatur",
+                        value: "\(minTemp)–\(maxTemp)°C",
+                        valueColor: .red,
+                        level: tempLevel,
+                        indicatorType: .bar
+                    )
                 }
             }
+            .padding(12)
+            .glassBox()
+        }
+    }
 
-            if let minHumidity = minHumidity, let maxHumidity = maxHumidity {
-                HStack(spacing: 12) {
-                    careCard(icon: "humidity.fill", title: "Feuchtigkeit", value: "\(minHumidity)–\(maxHumidity)%", color: Color("HTWGreen"))
-                    if let maxSoilMoist = maxSoilMoist {
-                        careCard(icon: "drop.fill", title: "Gießen", value: wateringLabel(maxSoilMoist: maxSoilMoist), color: Color("HTWBlue"))
+    // Indicator type for the care row
+    private enum IndicatorType {
+        case bar, drop, sun
+    }
+
+    // Single care row matching the design
+    private func careRow(iconName: String, iconColor: Color, iconBg: Color, title: String, value: String, valueColor: Color, level: Int, indicatorType: IndicatorType) -> some View {
+        HStack(spacing: 12) {
+            // Round icon on the left
+            Image(systemName: iconName)
+                .font(.system(size: 18))
+                .foregroundColor(iconColor)
+                .frame(width: 40, height: 40)
+                .background(iconBg)
+                .clipShape(Circle())
+
+            // Title + value
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(Color("DarkGreen"))
+                Text(value)
+                    .font(.system(size: 15, weight: .bold))
+                    .foregroundColor(valueColor)
+            }
+
+            Spacer()
+
+            // 5 level indicators
+            HStack(spacing: 4) {
+                ForEach(1...5, id: \.self) { i in
+                    switch indicatorType {
+                    case .bar:
+                        RoundedRectangle(cornerRadius: 3)
+                            .fill(i <= level ? Color("HTWGreen") : Color("DarkGreen").opacity(0.12))
+                            .frame(width: 20, height: 8)
+                    case .drop:
+                        Image(systemName: "drop.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(i <= level ? .blue : Color("DarkGreen").opacity(0.15))
+                    case .sun:
+                        Image(systemName: "circle.fill")
+                            .font(.system(size: 12))
+                            .foregroundColor(i <= level ? .orange : Color("DarkGreen").opacity(0.15))
                     }
                 }
-            } else if let maxSoilMoist = maxSoilMoist {
-                HStack(spacing: 12) {
-                    careCard(icon: "drop.fill", title: "Gießen", value: wateringLabel(maxSoilMoist: maxSoilMoist), color: Color("HTWBlue"))
-                }
             }
+        }
+        .padding(.vertical, 12)
+    }
+
+    // MARK: - Level calculations
+
+    private var difficultyLevel: Int {
+        // Higher humidity + narrower temp range = harder
+        let humidReq = maxHumidity ?? 50
+        if humidReq > 70 { return 4 }
+        if humidReq > 50 { return 3 }
+        if humidReq > 30 { return 2 }
+        return 1
+    }
+
+    private var difficultyLabel: String {
+        switch difficultyLevel {
+        case 1: return "Anfänger"
+        case 2: return "Einfach"
+        case 3: return "Mittel"
+        case 4: return "Fortgeschritten"
+        default: return "Profi"
+        }
+    }
+
+    private var waterLevel: Int {
+        guard let soil = maxSoilMoist else { return 3 }
+        switch soil {
+        case 0..<20: return 1
+        case 20..<35: return 2
+        case 35..<50: return 3
+        case 50..<65: return 4
+        default: return 5
+        }
+    }
+
+    private var lightLevel: Int {
+        guard let lux = maxLux else { return 3 }
+        switch lux {
+        case 0..<2500: return 1
+        case 2500..<8000: return 2
+        case 8000..<15000: return 3
+        case 15000..<25000: return 4
+        default: return 5
+        }
+    }
+
+    private var humidityLevel: Int {
+        guard let humid = maxHumidity else { return 3 }
+        switch humid {
+        case 0..<30: return 1
+        case 30..<50: return 2
+        case 50..<65: return 3
+        case 65..<80: return 4
+        default: return 5
+        }
+    }
+
+    private var tempLevel: Int {
+        guard let max = maxTemp else { return 3 }
+        switch max {
+        case 0..<18: return 1
+        case 18..<24: return 2
+        case 24..<28: return 3
+        case 28..<32: return 4
+        default: return 5
+        }
+    }
+
+    private func humidityLabel(maxHumidity: Int) -> String {
+        switch maxHumidity {
+        case 0..<30: return "Trocken"
+        case 30..<50: return "Normal"
+        case 50..<70: return "Feucht"
+        default: return "Tropisch"
         }
     }
 
@@ -169,23 +445,6 @@ struct PlantCardView: View {
         }
     }
 
-    private func careCard(icon: String, title: String, value: String, color: Color) -> some View {
-        VStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 20))
-                .foregroundColor(color)
-            Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .foregroundColor(Color("DarkGreen").opacity(0.6))
-            Text(value)
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
-        }
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(color.opacity(0.1))
-        .clipShape(RoundedRectangle(cornerRadius: 10))
-    }
 }
 
 #Preview {

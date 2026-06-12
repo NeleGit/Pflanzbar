@@ -194,6 +194,7 @@ struct ScanView: View {
 
                         // Manual search button
                         Button {
+                            cameraManager.stop()
                             showManualSearch = true
                         } label: {
                             HStack(spacing: 8) {
@@ -223,7 +224,9 @@ struct ScanView: View {
             cameraManager.stop()
         }
         // Manual search sheet
-        .sheet(isPresented: $showManualSearch) {
+        .sheet(isPresented: $showManualSearch, onDismiss: {
+            cameraManager.start()
+        }) {
             ManualSearchView()
         }
         // Error alert when plant not recognized
