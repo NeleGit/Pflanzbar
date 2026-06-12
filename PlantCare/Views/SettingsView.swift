@@ -17,8 +17,6 @@ struct SettingsView: View {
     @State private var notificationsEnabled: Bool = true
     // Default reminder time
     @State private var reminderTime: Date = Date()
-    // Controls the "delete all" confirmation popup
-    @State private var showDeleteAlert: Bool = false
     // Permission states
     @State private var cameraStatus: String = "..."
     @State private var photosStatus: String = "..."
@@ -128,26 +126,6 @@ struct SettingsView: View {
                     .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
 
-                // Section 4: Data / Security
-                VStack(alignment: .leading, spacing: 12) {
-                    Text("Sicherheit")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.gray)
-                        .textCase(.uppercase)
-
-                    Button(role: .destructive) {
-                        showDeleteAlert = true
-                    } label: {
-                        HStack {
-                            Image(systemName: "trash")
-                            Text("Alle Daten löschen")
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                    }
-                    .background(Color.white.opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 120)
@@ -156,14 +134,6 @@ struct SettingsView: View {
         .background(BackgroundView())
         .onAppear {
             checkPermissions()
-        }
-        .alert("Alle Daten löschen?", isPresented: $showDeleteAlert) {
-            Button("Abbrechen", role: .cancel) { }
-            Button("Löschen", role: .destructive) {
-                // TODO: Delete all SwiftData entries later
-            }
-        } message: {
-            Text("Alle Pflanzen und Einstellungen werden unwiderruflich gelöscht.")
         }
     }
 
