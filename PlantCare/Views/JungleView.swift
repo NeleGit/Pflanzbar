@@ -14,8 +14,33 @@ struct JungleView: View {
     @Query(sort: \WishlistPlantItem.addedAt, order: .reverse) private var wishlistItems: [WishlistPlantItem]
     @Query private var collectionItems: [CollectionPlantItem]
 
-    @State private var selectedSection: DiscoverSection = .wishlist
+    @State private var selectedSection: DiscoverSection = .all
     @State private var searchText: String = ""
+    @State private var showsAllRecommendedPlants: Bool = false
+    @State private var selectedCategoryTitle: String?
+    @State private var selectedPlantDetail: DiscoverPlantDetail?
+    @State private var isLoadingPlantDetail: Bool = false
+    @State private var showPlantDetailError: Bool = false
+    @State private var plantDetailErrorMessage: String = ""
+    @State private var recommendedPlantImageURLs: [String: String] = [:]
+    @State private var loadingRecommendedPlantImageNames: Set<String> = []
+
+    private let plantbookService = OpenPlantbookService()
+    private let wikipediaService = WikipediaService()
+    private let recommendedPlants = DiscoverPlant.samplePlants
+    private let discoverCategories = DiscoverCategory.sampleCategories
+    private let discoverTips = DiscoverTip.sampleTips
+
+    private var filteredRecommendedPlants: [DiscoverPlant] {
+        let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedSearch.isEmpty else { return recommendedPlants }
+
+        return recommendedPlants.filter { plant in
+            plant.name.localizedCaseInsensitiveContains(trimmedSearch)
+                || plant.scientificName.localizedCaseInsensitiveContains(trimmedSearch)
+                || plant.subtitle.localizedCaseInsensitiveContains(trimmedSearch)
+        }
+    }
 
     private var filteredWishlistItems: [WishlistPlantItem] {
         let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -28,25 +53,60 @@ struct JungleView: View {
     }
 
     var body: some View {
-        ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 18) {
-                headerSection
-                sectionTabs
+        NavigationStack {
+            ScrollView(showsIndicators: false) {
+                VStack(alignment: .leading, spacing: 18) {
+                    headerSection
+                    sectionTabs
 
-                switch selectedSection {
-                case .all:
-                    allPlantsPlaceholder
-                case .wishlist:
-                    wishlistContent
-                case .tips:
-                    tipsPlaceholder
+                    switch selectedSection {
+                    case .all:
+                        allPlantsPlaceholder
+                    case .wishlist:
+                        wishlistContent
+                    case .tips:
+                        tipsPlaceholder
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 54)
+                .padding(.bottom, 118)
+            }
+            .background(BackgroundView())
+            .navigationDestination(item: $selectedPlantDetail) { detail in
+                DiscoverPlantDetailView(detail: detail)
+            }
+            .overlay {
+                if isLoadingPlantDetail {
+                    loadingPlantDetailOverlay
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.top, 54)
-            .padding(.bottom, 118)
+            .alert("Pflanze konnte nicht geladen werden", isPresented: $showPlantDetailError) {
+                Button("OK", role: .cancel) { }
+            } message: {
+                Text(plantDetailErrorMessage)
+            }
         }
-        .background(BackgroundView())
+    }
+
+    private var loadingPlantDetailOverlay: some View {
+        ZStack {
+            Color.black.opacity(0.18)
+                .ignoresSafeArea()
+
+            VStack(spacing: 12) {
+                ProgressView()
+                    .tint(Color("HTWGreen"))
+
+                Text("Pflanze wird geladen...")
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen"))
+            }
+            .padding(22)
+            .background(Color.white.opacity(0.92))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .shadow(color: Color("DarkGreen").opacity(0.16), radius: 18, x: 0, y: 10)
+        }
     }
 
     private var headerSection: some View {
@@ -93,6 +153,8 @@ struct JungleView: View {
                 ForEach(DiscoverSection.allCases) { section in
                     Button {
                         selectedSection = section
+                        showsAllRecommendedPlants = false
+                        selectedCategoryTitle = nil
                     } label: {
                         VStack(spacing: 10) {
                             Text(section.title)
@@ -117,13 +179,21 @@ struct JungleView: View {
         .padding(.top, 18)
     }
 
+    private var searchPlaceholder: String {
+        switch selectedSection {
+        case .all: return "Pflanzen suchen..."
+        case .wishlist: return "Wunschliste durchsuchen..."
+        case .tips: return "Tipps durchsuchen..."
+        }
+    }
+
     private var searchField: some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundColor(Color("DarkGreen").opacity(0.45))
 
-            TextField("Wunschliste durchsuchen...", text: $searchText)
+            TextField(searchPlaceholder, text: $searchText)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundColor(Color("DarkGreen"))
                 .textInputAutocapitalization(.never)
@@ -260,18 +330,337 @@ struct JungleView: View {
     }
 
     private var allPlantsPlaceholder: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            Text("Alle Pflanzen")
-                .font(.system(size: 20, weight: .bold))
+        Group {
+            if let selectedCategoryTitle {
+                categoryPlantsGrid(title: selectedCategoryTitle)
+            } else if showsAllRecommendedPlants {
+                allRecommendedPlantsGrid
+            } else {
+                VStack(alignment: .leading, spacing: 22) {
+                    searchField
+
+                    discoverSectionHeader(title: "Für dich empfohlen", actionTitle: "Alle anzeigen") {
+                        showsAllRecommendedPlants = true
+                    }
+
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        LazyHStack(spacing: 14) {
+                            ForEach(filteredRecommendedPlants) { plant in
+                                recommendedPlantCard(for: plant)
+                                    .frame(width: 138)
+                            }
+                        }
+                        .padding(.vertical, 2)
+                    }
+                    .padding(.trailing, -20)
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text("Beliebte Kategorien")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+
+                        HStack(spacing: 10) {
+                            ForEach(discoverCategories) { category in
+                                Button {
+                                    selectedCategoryTitle = category.title
+                                    showsAllRecommendedPlants = false
+                                } label: {
+                                    DiscoverCategoryCard(category: category)
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+
+                    VStack(alignment: .leading, spacing: 12) {
+                        discoverSectionHeader(title: "Tipps & Tricks", actionTitle: "Alle anzeigen")
+
+                        HStack(spacing: 12) {
+                            ForEach(discoverTips) { tip in
+                                DiscoverTipCard(tip: tip)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        .task {
+            await preloadVisibleRecommendedPlantImages()
+        }
+    }
+
+    private var allRecommendedPlantsGrid: some View {
+        plantGrid(title: "Alle Pflanzen", subtitle: "Entdecke alle empfohlenen Pflanzen.", plants: recommendedPlants) {
+            showsAllRecommendedPlants = false
+        }
+    }
+
+    private func categoryPlantsGrid(title: String) -> some View {
+        plantGrid(title: title, subtitle: categoryDescription(for: title), plants: plants(for: title)) {
+            selectedCategoryTitle = nil
+        }
+    }
+
+    private func plantGrid(title: String, subtitle: String, plants: [DiscoverPlant], onBack: @escaping () -> Void) -> some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 10) {
+                Button(action: onBack) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 14, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .frame(width: 34, height: 34)
+                        .background(Color.white.opacity(0.72))
+                        .clipShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Zurück zur Übersicht")
+
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .font(.system(size: 22, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+
+                    Text("\(plants.count) Pflanzen")
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen").opacity(0.62))
+                }
+
+                Spacer()
+            }
+
+            Text(subtitle)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(Color("DarkGreen").opacity(0.68))
+                .fixedSize(horizontal: false, vertical: true)
+
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)], spacing: 16) {
+                ForEach(plants) { plant in
+                    recommendedPlantCard(for: plant)
+                }
+            }
+        }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    guard value.translation.width > 80,
+                          abs(value.translation.height) < 60 else { return }
+                    onBack()
+                }
+        )
+    }
+
+    private func plants(for categoryTitle: String) -> [DiscoverPlant] {
+        switch categoryTitle {
+        case "Hängepflanzen":
+            return recommendedPlants.filter { plant in
+                let name = plant.searchKey
+                return name.contains("epipremnum")
+                    || name.contains("philodendron")
+                    || name.contains("hedera")
+                    || name.contains("hoya")
+                    || name.contains("tradescantia")
+                    || name.contains("ceropegia")
+                    || name.contains("aeschynanthus")
+                    || name.contains("chlorophytum")
+            }
+        case "Sukkulenten":
+            return recommendedPlants.filter { plant in
+                let name = plant.searchKey
+                return name.contains("aloe")
+                    || name.contains("crassula")
+                    || name.contains("sansevieria")
+                    || name.contains("zamioculcas")
+                    || name.contains("peperomia")
+                    || name.contains("hoya")
+                    || name.contains("ceropegia")
+                    || name.contains("yucca")
+            }
+        case "Pflegeleicht":
+            return recommendedPlants.filter { plant in
+                let name = plant.searchKey
+                return name.contains("monstera")
+                    || name.contains("epipremnum")
+                    || name.contains("zamioculcas")
+                    || name.contains("sansevieria")
+                    || name.contains("peperomia")
+                    || name.contains("chlorophytum")
+                    || name.contains("dracaena")
+                    || name.contains("schefflera")
+                    || name.contains("aglaonema")
+                    || name.contains("yucca")
+                    || name.contains("aloe")
+                    || name.contains("crassula")
+            }
+        default:
+            return recommendedPlants
+        }
+    }
+
+    private func categoryDescription(for categoryTitle: String) -> String {
+        switch categoryTitle {
+        case "Hängepflanzen":
+            return "Rankende und hängende Pflanzen für Regale, Ampeln und hohe Plätze."
+        case "Sukkulenten":
+            return "Robuste Wasserspeicher für helle Standorte und zurückhaltendes Gießen."
+        case "Pflegeleicht":
+            return "Unkomplizierte Pflanzen, die kleine Pflegefehler eher verzeihen."
+        default:
+            return "Grüne Begleiter für dein Zuhause. Entdecke pflegeleichte Klassiker und besondere Schätze."
+        }
+    }
+
+    private func recommendedPlantCard(for plant: DiscoverPlant) -> some View {
+        DiscoverPlantCard(
+            plant: plant,
+            imageURL: recommendedPlantImageURLs[plant.scientificName],
+            isOnWishlist: isRecommendedPlantOnWishlist(plant),
+            onToggleWishlist: { toggleRecommendedPlantWishlist(plant) },
+            onOpenDetail: { loadDiscoverPlantDetail(for: plant) },
+            onLoadPreviewImage: { await loadRecommendedPlantImage(for: plant) }
+        )
+    }
+
+    private func discoverSectionHeader(title: String, actionTitle: String, action: @escaping () -> Void = { }) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 16, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
 
-            Text("Scanne oder suche Pflanzen, um sie auf deine Wunschliste zu setzen.")
-                .font(.system(size: 15, weight: .medium))
-                .foregroundColor(Color("DarkGreen").opacity(0.64))
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(18)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .glassBox(cornerRadius: 8)
+            Spacer()
+
+            Button(actionTitle, action: action)
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Color("HTWGreen"))
+        }
+    }
+
+    private func isRecommendedPlantOnWishlist(_ plant: DiscoverPlant) -> Bool {
+        wishlistItems.contains { item in
+            item.scientificName.caseInsensitiveCompare(plant.scientificName) == .orderedSame
+        }
+    }
+
+    private func toggleRecommendedPlantWishlist(_ plant: DiscoverPlant) {
+        if let existingItem = wishlistItems.first(where: { item in
+            item.scientificName.caseInsensitiveCompare(plant.scientificName) == .orderedSame
+        }) {
+            modelContext.delete(existingItem)
+            return
+        }
+
+        let wishlistItem = WishlistPlantItem(
+            plantName: plant.name,
+            scientificName: plant.scientificName,
+            imageURL: recommendedPlantImageURLs[plant.scientificName],
+            plantDescription: plant.description,
+            wikiURL: nil
+        )
+        modelContext.insert(wishlistItem)
+    }
+
+    private func preloadVisibleRecommendedPlantImages() async {
+        await withTaskGroup(of: Void.self) { group in
+            for plant in filteredRecommendedPlants.prefix(8) {
+                group.addTask {
+                    await loadRecommendedPlantImage(for: plant)
+                }
+            }
+        }
+    }
+
+    private func loadRecommendedPlantImage(for plant: DiscoverPlant) async {
+        let shouldLoad = await MainActor.run {
+            guard recommendedPlantImageURLs[plant.scientificName] == nil,
+                  !loadingRecommendedPlantImageNames.contains(plant.scientificName) else {
+                return false
+            }
+
+            loadingRecommendedPlantImageNames.insert(plant.scientificName)
+            return true
+        }
+
+        guard shouldLoad else { return }
+
+        var imageURL: String?
+
+        if let plantbookResult = (try? await plantbookService.search(query: plant.scientificName))?.first,
+           let careDetail = try? await plantbookService.getDetail(pid: plantbookResult.pid) {
+            imageURL = careDetail.imageURL
+        }
+
+        if imageURL == nil,
+           let wikiResult = (try? await wikipediaService.search(query: plant.scientificName))?.first,
+           let wikiDetail = try? await wikipediaService.getDetail(pageId: wikiResult.pageId) {
+            imageURL = wikiDetail.imageURL
+        }
+
+        await MainActor.run {
+            if let imageURL {
+                recommendedPlantImageURLs[plant.scientificName] = imageURL
+            }
+
+            loadingRecommendedPlantImageNames.remove(plant.scientificName)
+        }
+    }
+
+    private func loadDiscoverPlantDetail(for plant: DiscoverPlant) {
+        guard !isLoadingPlantDetail else { return }
+
+        isLoadingPlantDetail = true
+
+        Task {
+            var detail = DiscoverPlantDetail(
+                plantName: plant.name,
+                scientificName: plant.scientificName,
+                imageURL: nil,
+                description: plant.description,
+                wikiURL: nil,
+                minLux: nil,
+                maxLux: nil,
+                minTemp: nil,
+                maxTemp: nil,
+                minHumidity: nil,
+                maxHumidity: nil,
+                maxSoilMoist: nil
+            )
+
+            do {
+                if let plantbookResult = (try await plantbookService.search(query: plant.scientificName)).first {
+                    let careDetail = try await plantbookService.getDetail(pid: plantbookResult.pid)
+                    detail = detail.withPlantbookData(
+                        plantName: plantbookResult.displayName.isEmpty ? plant.name : plantbookResult.displayName,
+                        scientificName: plantbookResult.pid.isEmpty ? plant.scientificName : plantbookResult.pid,
+                        imageURL: careDetail.imageURL,
+                        minLux: careDetail.minLux,
+                        maxLux: careDetail.maxLux,
+                        minTemp: careDetail.minTemp,
+                        maxTemp: careDetail.maxTemp,
+                        minHumidity: careDetail.minHumid,
+                        maxHumidity: careDetail.maxHumid,
+                        maxSoilMoist: careDetail.maxSoil
+                    )
+                }
+
+                if let wikiResult = (try await wikipediaService.search(query: detail.scientificName)).first {
+                    let wikiDetail = try await wikipediaService.getDetail(pageId: wikiResult.pageId)
+                    detail = detail.withWikipediaData(
+                        description: wikiDetail.extract.isEmpty ? plant.description : wikiDetail.extract,
+                        imageURL: detail.imageURL ?? wikiDetail.imageURL,
+                        wikiURL: "https://en.wikipedia.org/?curid=\(wikiResult.pageId)"
+                    )
+                }
+
+                await MainActor.run {
+                    selectedPlantDetail = detail
+                    isLoadingPlantDetail = false
+                }
+            } catch {
+                await MainActor.run {
+                    plantDetailErrorMessage = "Bitte prüfe deine Internetverbindung und versuche es erneut."
+                    showPlantDetailError = true
+                    isLoadingPlantDetail = false
+                }
+            }
         }
     }
 
@@ -313,6 +702,67 @@ struct JungleView: View {
     }
 }
 
+struct DiscoverPlantDetail: Identifiable, Hashable {
+    let id = UUID()
+    let plantName: String
+    let scientificName: String
+    let imageURL: String?
+    let description: String
+    let wikiURL: String?
+    let minLux: Int?
+    let maxLux: Int?
+    let minTemp: Int?
+    let maxTemp: Int?
+    let minHumidity: Int?
+    let maxHumidity: Int?
+    let maxSoilMoist: Int?
+
+    func withPlantbookData(
+        plantName: String,
+        scientificName: String,
+        imageURL: String?,
+        minLux: Int,
+        maxLux: Int,
+        minTemp: Int,
+        maxTemp: Int,
+        minHumidity: Int,
+        maxHumidity: Int,
+        maxSoilMoist: Int
+    ) -> DiscoverPlantDetail {
+        DiscoverPlantDetail(
+            plantName: plantName,
+            scientificName: scientificName,
+            imageURL: imageURL,
+            description: description,
+            wikiURL: wikiURL,
+            minLux: minLux,
+            maxLux: maxLux,
+            minTemp: minTemp,
+            maxTemp: maxTemp,
+            minHumidity: minHumidity,
+            maxHumidity: maxHumidity,
+            maxSoilMoist: maxSoilMoist
+        )
+    }
+
+    func withWikipediaData(description: String, imageURL: String?, wikiURL: String?) -> DiscoverPlantDetail {
+        DiscoverPlantDetail(
+            plantName: plantName,
+            scientificName: scientificName,
+            imageURL: imageURL,
+            description: description,
+            wikiURL: wikiURL,
+            minLux: minLux,
+            maxLux: maxLux,
+            minTemp: minTemp,
+            maxTemp: maxTemp,
+            minHumidity: minHumidity,
+            maxHumidity: maxHumidity,
+            maxSoilMoist: maxSoilMoist
+        )
+    }
+}
+
 private enum DiscoverSection: CaseIterable, Identifiable {
     case all
     case wishlist
@@ -326,6 +776,236 @@ private enum DiscoverSection: CaseIterable, Identifiable {
         case .wishlist: return "Wunschliste"
         case .tips: return "Tipps & Tricks"
         }
+    }
+}
+
+private struct DiscoverPlant: Identifiable {
+    let id = UUID()
+    let name: String
+    let scientificName: String
+    let subtitle: String
+    let symbol: String
+    let tint: Color
+    let lightLabel: String
+    let waterLabel: String
+    let description: String
+
+    var searchKey: String {
+        "\(name) \(scientificName) \(subtitle)".lowercased()
+    }
+
+    static let samplePlants = [
+        DiscoverPlant(name: "Monstera deliciosa", scientificName: "Monstera deliciosa", subtitle: "Fensterblatt", symbol: "camera.macro", tint: Color("HTWGreen"), lightLabel: "Hell bis halbschattig", waterLabel: "Mäßig gießen", description: "Beliebte tropische Zimmerpflanze mit großen Blättern."),
+        DiscoverPlant(name: "Ficus lyrata", scientificName: "Ficus lyrata", subtitle: "Geigenfeige", symbol: "tree.fill", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Statement-Pflanze mit großen geigenförmigen Blättern."),
+        DiscoverPlant(name: "Calathea orbifolia", scientificName: "Calathea orbifolia", subtitle: "Korbmarante", symbol: "leaf.fill", tint: Color("DarkGreen"), lightLabel: "Halbschattig", waterLabel: "Regelmäßig gießen", description: "Dekorative Blattschmuckpflanze mit hohem Feuchtigkeitsbedarf."),
+        DiscoverPlant(name: "Peperomia obtusifolia", scientificName: "Peperomia obtusifolia", subtitle: "Zwergpfeffer", symbol: "leaf.circle.fill", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Wenig gießen", description: "Pflegeleichte kompakte Zimmerpflanze."),
+        DiscoverPlant(name: "Epipremnum aureum", scientificName: "Epipremnum aureum", subtitle: "Efeutute", symbol: "leaf", tint: Color("HTWGreen"), lightLabel: "Hell bis schattig", waterLabel: "Mäßig gießen", description: "Robuste Rankpflanze, die auch mit weniger Licht zurechtkommt."),
+        DiscoverPlant(name: "Pilea peperomioides", scientificName: "Pilea peperomioides", subtitle: "Ufopflanze", symbol: "circle.grid.2x2.fill", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Kompakte Pflanze mit runden Blättern und schnellem Wachstum."),
+        DiscoverPlant(name: "Zamioculcas zamiifolia", scientificName: "Zamioculcas zamiifolia", subtitle: "Glücksfeder", symbol: "leaf.fill", tint: Color("DarkGreen"), lightLabel: "Hell bis schattig", waterLabel: "Wenig gießen", description: "Sehr robuste Zimmerpflanze mit glänzenden Blättern."),
+        DiscoverPlant(name: "Sansevieria trifasciata", scientificName: "Sansevieria trifasciata", subtitle: "Bogenhanf", symbol: "cactus", tint: Color("HTWGreen"), lightLabel: "Hell bis schattig", waterLabel: "Wenig gießen", description: "Pflegeleichte Pflanze mit aufrechten, festen Blättern."),
+        DiscoverPlant(name: "Spathiphyllum wallisii", scientificName: "Spathiphyllum wallisii", subtitle: "Einblatt", symbol: "camera.macro", tint: Color("HTWGreen"), lightLabel: "Halbschattig", waterLabel: "Regelmäßig gießen", description: "Blühende Zimmerpflanze mit hohem Wasserbedarf."),
+        DiscoverPlant(name: "Chlorophytum comosum", scientificName: "Chlorophytum comosum", subtitle: "Grünlilie", symbol: "leaf", tint: Color("HTWGreen"), lightLabel: "Hell bis halbschattig", waterLabel: "Mäßig gießen", description: "Unkomplizierte Pflanze mit langen, gestreiften Blättern."),
+        DiscoverPlant(name: "Philodendron hederaceum", scientificName: "Philodendron hederaceum", subtitle: "Herzblatt-Philodendron", symbol: "heart.fill", tint: Color("DarkGreen"), lightLabel: "Hell bis halbschattig", waterLabel: "Mäßig gießen", description: "Rankende Pflanze mit herzförmigen Blättern."),
+        DiscoverPlant(name: "Maranta leuconeura", scientificName: "Maranta leuconeura", subtitle: "Gebetspflanze", symbol: "leaf.fill", tint: Color("HTWGreen"), lightLabel: "Halbschattig", waterLabel: "Regelmäßig gießen", description: "Dekorative Blattschmuckpflanze mit beweglichen Blättern."),
+        DiscoverPlant(name: "Alocasia amazonica", scientificName: "Alocasia amazonica", subtitle: "Pfeilblatt", symbol: "leaf.fill", tint: Color("DarkGreen"), lightLabel: "Hell", waterLabel: "Regelmäßig gießen", description: "Auffällige tropische Pflanze mit kontrastreichen Blättern."),
+        DiscoverPlant(name: "Anthurium andraeanum", scientificName: "Anthurium andraeanum", subtitle: "Flamingoblume", symbol: "camera.macro", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Blühende Pflanze mit glänzenden Blättern und farbigen Hochblättern."),
+        DiscoverPlant(name: "Dracaena fragrans", scientificName: "Dracaena fragrans", subtitle: "Drachenbaum", symbol: "tree.fill", tint: Color("DarkGreen"), lightLabel: "Hell bis halbschattig", waterLabel: "Mäßig gießen", description: "Aufrechte Zimmerpflanze mit pflegeleichtem Charakter."),
+        DiscoverPlant(name: "Schefflera arboricola", scientificName: "Schefflera arboricola", subtitle: "Strahlenaralie", symbol: "leaf.circle.fill", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Buschige Pflanze mit handförmig geteilten Blättern."),
+        DiscoverPlant(name: "Hedera helix", scientificName: "Hedera helix", subtitle: "Efeu", symbol: "leaf", tint: Color("DarkGreen"), lightLabel: "Hell bis schattig", waterLabel: "Mäßig gießen", description: "Klassische Hänge- und Rankpflanze für kühlere Standorte."),
+        DiscoverPlant(name: "Hoya carnosa", scientificName: "Hoya carnosa", subtitle: "Wachsblume", symbol: "camera.macro", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Wenig gießen", description: "Sukkulente Rankpflanze mit wachsartigen Blättern."),
+        DiscoverPlant(name: "Tradescantia zebrina", scientificName: "Tradescantia zebrina", subtitle: "Zebrakraut", symbol: "leaf.fill", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Schnell wachsende Hängepflanze mit gestreiften Blättern."),
+        DiscoverPlant(name: "Fittonia albivenis", scientificName: "Fittonia albivenis", subtitle: "Mosaikpflanze", symbol: "leaf.fill", tint: Color("DarkGreen"), lightLabel: "Halbschattig", waterLabel: "Regelmäßig gießen", description: "Kleine Pflanze mit auffälligen Blattadern."),
+        DiscoverPlant(name: "Begonia maculata", scientificName: "Begonia maculata", subtitle: "Forellenbegonie", symbol: "circle.grid.2x2.fill", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Dekorative Begonie mit gepunkteten Blättern."),
+        DiscoverPlant(name: "Ceropegia woodii", scientificName: "Ceropegia woodii", subtitle: "Leuchterblume", symbol: "heart", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Wenig gießen", description: "Zarte Hängepflanze mit herzförmigen Blättern."),
+        DiscoverPlant(name: "Aeschynanthus radicans", scientificName: "Aeschynanthus radicans", subtitle: "Schamblume", symbol: "camera.macro", tint: Color("HTWGreen"), lightLabel: "Hell", waterLabel: "Mäßig gießen", description: "Hängepflanze mit kräftigen Blüten und glänzenden Blättern."),
+        DiscoverPlant(name: "Asplenium nidus", scientificName: "Asplenium nidus", subtitle: "Nestfarn", symbol: "leaf", tint: Color("DarkGreen"), lightLabel: "Halbschattig", waterLabel: "Regelmäßig gießen", description: "Farn mit großen, gewellten Blättern und hoher Luftfeuchte."),
+        DiscoverPlant(name: "Nephrolepis exaltata", scientificName: "Nephrolepis exaltata", subtitle: "Schwertfarn", symbol: "leaf", tint: Color("HTWGreen"), lightLabel: "Halbschattig", waterLabel: "Regelmäßig gießen", description: "Klassischer Farn mit feinen Wedeln und Feuchtigkeitsbedarf."),
+        DiscoverPlant(name: "Aglaonema commutatum", scientificName: "Aglaonema commutatum", subtitle: "Kolbenfaden", symbol: "leaf.fill", tint: Color("DarkGreen"), lightLabel: "Halbschattig", waterLabel: "Mäßig gießen", description: "Robuste Blattschmuckpflanze für weniger helle Räume."),
+        DiscoverPlant(name: "Dieffenbachia seguine", scientificName: "Dieffenbachia seguine", subtitle: "Dieffenbachie", symbol: "leaf.fill", tint: Color("HTWGreen"), lightLabel: "Hell bis halbschattig", waterLabel: "Mäßig gießen", description: "Großblättrige Zimmerpflanze mit auffälliger Zeichnung."),
+        DiscoverPlant(name: "Yucca elephantipes", scientificName: "Yucca elephantipes", subtitle: "Yucca-Palme", symbol: "tree.fill", tint: Color("DarkGreen"), lightLabel: "Sehr hell", waterLabel: "Wenig gießen", description: "Sonnenliebende Pflanze mit kräftigem Stamm."),
+        DiscoverPlant(name: "Aloe vera", scientificName: "Aloe vera", subtitle: "Echte Aloe", symbol: "cactus", tint: Color("HTWGreen"), lightLabel: "Sehr hell", waterLabel: "Wenig gießen", description: "Sukkulente Heilpflanze mit fleischigen Blättern."),
+        DiscoverPlant(name: "Crassula ovata", scientificName: "Crassula ovata", subtitle: "Geldbaum", symbol: "cactus", tint: Color("HTWGreen"), lightLabel: "Sehr hell", waterLabel: "Wenig gießen", description: "Pflegeleichte Sukkulente mit dicken, glänzenden Blättern.")
+    ]
+}
+
+private struct DiscoverCategory: Identifiable {
+    let id = UUID()
+    let title: String
+    let subtitle: String
+    let icon: String
+
+    static let sampleCategories = [
+        DiscoverCategory(title: "Zimmerpflanzen", subtitle: "128 Pflanzen", icon: "house.fill"),
+        DiscoverCategory(title: "Hängepflanzen", subtitle: "56 Pflanzen", icon: "arrow.down.circle.fill"),
+        DiscoverCategory(title: "Sukkulenten", subtitle: "42 Pflanzen", icon: "leaf.fill"),
+        DiscoverCategory(title: "Pflegeleicht", subtitle: "32 Pflanzen", icon: "checkmark.seal.fill")
+    ]
+}
+
+private struct DiscoverTip: Identifiable {
+    let id = UUID()
+    let title: String
+    let text: String
+    let icon: String
+
+    static let sampleTips = [
+        DiscoverTip(title: "5 Anzeichen, dass deine Pflanze mehr Wasser braucht", text: "Daran erkennst du, wann es Zeit zum Gießen ist.", icon: "drop.fill"),
+        DiscoverTip(title: "Licht richtig nutzen", text: "Darauf solltest du beim Standort achten.", icon: "sun.max.fill")
+    ]
+}
+
+private struct DiscoverPlantCard: View {
+    let plant: DiscoverPlant
+    let imageURL: String?
+    let isOnWishlist: Bool
+    let onToggleWishlist: () -> Void
+    let onOpenDetail: () -> Void
+    let onLoadPreviewImage: () async -> Void
+
+    @ViewBuilder
+    private var plantPreviewImage: some View {
+        if let imageURL = imageURL, let url = URL(string: imageURL) {
+            AsyncImage(url: url) { phase in
+                switch phase {
+                case .empty:
+                    PlantArtwork(symbol: plant.symbol, color: plant.tint)
+                        .overlay(ProgressView().tint(Color("HTWGreen")))
+                case .success(let image):
+                    image
+                        .resizable()
+                        .scaledToFill()
+                case .failure:
+                    PlantArtwork(symbol: plant.symbol, color: plant.tint)
+                @unknown default:
+                    PlantArtwork(symbol: plant.symbol, color: plant.tint)
+                }
+            }
+        } else {
+            PlantArtwork(symbol: plant.symbol, color: plant.tint)
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            plantPreviewImage
+                .frame(height: 110)
+                .frame(maxWidth: .infinity)
+                .clipped()
+                .overlay(alignment: .topTrailing) {
+                    Button(action: onToggleWishlist) {
+                        Circle()
+                            .fill(Color.white.opacity(0.9))
+                            .frame(width: 32, height: 32)
+                            .overlay {
+                                Image(systemName: isOnWishlist ? "heart.fill" : "heart")
+                                    .font(.system(size: 14, weight: .bold))
+                                    .foregroundColor(isOnWishlist ? .red.opacity(0.72) : Color("DarkGreen").opacity(0.42))
+                            }
+                            .shadow(color: Color("DarkGreen").opacity(0.08), radius: 6, x: 0, y: 3)
+                    }
+                    .buttonStyle(.plain)
+                    .padding(8)
+                }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(plant.name)
+                    .font(.system(size: 13, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.75)
+
+                Text(plant.subtitle)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundColor(Color("DarkGreen").opacity(0.58))
+                    .lineLimit(1)
+
+                Label(plant.lightLabel, systemImage: "sun.max.fill")
+                    .foregroundColor(Color("HTWOrange"))
+                Label(plant.waterLabel, systemImage: "drop")
+                    .foregroundColor(Color("DarkGreen").opacity(0.64))
+            }
+            .font(.system(size: 10, weight: .medium))
+            .padding(10)
+            .frame(maxWidth: .infinity, minHeight: 94, alignment: .topLeading)
+            .background(Color.white.opacity(0.88))
+        }
+        .background(Color.white.opacity(0.78))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .shadow(color: Color("DarkGreen").opacity(0.08), radius: 8, x: 0, y: 5)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture(perform: onOpenDetail)
+        .task {
+            await onLoadPreviewImage()
+        }
+    }
+}
+
+private struct DiscoverCategoryCard: View {
+    let category: DiscoverCategory
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: category.icon)
+                .font(.system(size: 26, weight: .semibold))
+                .foregroundColor(Color("HTWGreen"))
+                .frame(height: 30)
+
+            Text(category.title)
+                .font(.system(size: 11, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+
+            Text(category.subtitle)
+                .font(.system(size: 10, weight: .medium))
+                .foregroundColor(Color("DarkGreen").opacity(0.56))
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+        }
+        .padding(.vertical, 12)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity)
+        .glassBox(cornerRadius: 8)
+    }
+}
+
+private struct DiscoverTipCard: View {
+    let tip: DiscoverTip
+
+    var body: some View {
+        HStack(spacing: 10) {
+            RoundedRectangle(cornerRadius: 8)
+                .fill(Color("HTWGreen").opacity(0.14))
+                .frame(width: 58, height: 76)
+                .overlay {
+                    Image(systemName: tip.icon)
+                        .font(.system(size: 24, weight: .semibold))
+                        .foregroundColor(Color("HTWGreen"))
+                }
+
+            VStack(alignment: .leading, spacing: 5) {
+                Text(tip.title)
+                    .font(.system(size: 11, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+
+                Text(tip.text)
+                    .font(.system(size: 10, weight: .medium))
+                    .foregroundColor(Color("DarkGreen").opacity(0.58))
+                    .lineLimit(2)
+
+                HStack(spacing: 4) {
+                    Text("Mehr erfahren")
+                    Image(systemName: "arrow.right")
+                }
+                .font(.system(size: 10, weight: .bold))
+                .foregroundColor(Color("HTWGreen"))
+            }
+        }
+        .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .glassBox(cornerRadius: 8)
     }
 }
 
@@ -484,5 +1164,5 @@ private struct WishlistSummaryCard: View {
 
 #Preview {
     JungleView()
-        .modelContainer(for: WishlistPlantItem.self, inMemory: true)
+        .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self], inMemory: true)
 }

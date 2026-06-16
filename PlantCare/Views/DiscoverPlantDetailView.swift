@@ -13,6 +13,19 @@ struct DiscoverPlantDetailView: View {
 
     let detail: DiscoverPlantDetail
 
+    private struct GrowthTip: Identifiable {
+        let id: String
+        let icon: String
+        let title: String
+        let text: String
+    }
+
+    private struct PlantProblem: Identifiable {
+        let id: String
+        let title: String
+        let text: String
+    }
+
     private var isOnWishlist: Bool {
         wishlistItems.contains { item in
             item.scientificName.caseInsensitiveCompare(detail.scientificName) == .orderedSame
@@ -49,6 +62,14 @@ struct DiscoverPlantDetailView: View {
         .background(Color("Sand").ignoresSafeArea())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
+                .onEnded { value in
+                    guard value.translation.width > 80,
+                          abs(value.translation.height) < 60 else { return }
+                    dismiss()
+                }
+        )
     }
 
     private var heroSection: some View {
@@ -193,11 +214,13 @@ struct DiscoverPlantDetailView: View {
                 .foregroundColor(Color("DarkGreen"))
 
             VStack(spacing: 0) {
-                tipRow(icon: "leaf", title: "Regelmäßig abstauben", text: "Reinige die Blätter alle paar Wochen, damit sie besser atmen können.")
-                Divider().padding(.leading, 54)
-                tipRow(icon: "shippingbox", title: "Umtopfen", text: "Alle 1–2 Jahre in einen etwas größeren Topf mit frischer Erde setzen.")
-                Divider().padding(.leading, 54)
-                tipRow(icon: "scissors", title: "Rankhilfe anbieten", text: "Eine Rankhilfe fördert größere Blätter und kräftiges Wachstum.")
+                ForEach(Array(growthTips.enumerated()), id: \.element.id) { index, tip in
+                    tipRow(icon: tip.icon, title: tip.title, text: tip.text)
+
+                    if index < growthTips.count - 1 {
+                        Divider().padding(.leading, 54)
+                    }
+                }
             }
             .background(Color.white.opacity(0.78))
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -206,22 +229,14 @@ struct DiscoverPlantDetailView: View {
 
     private var commonProblemsSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Text("Häufige Probleme")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-
-                Spacer()
-
-                Text("Alle anzeigen")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color("HTWGreen"))
-            }
+            Text("Häufige Probleme")
+                .font(.system(size: 16, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
 
             HStack(spacing: 10) {
-                problemCard(title: "Gelbe Blätter", text: "Meist zu viel Wasser.")
-                problemCard(title: "Braune Blattspitzen", text: "Trockene Luft oder Sonne.")
-                problemCard(title: "Hängende Blätter", text: "Zu wenig Wasser oder Standort.")
+                ForEach(commonProblems) { problem in
+                    problemCard(title: problem.title, text: problem.text)
+                }
             }
         }
     }
@@ -346,21 +361,14 @@ struct DiscoverPlantDetailView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
 
-            HStack(alignment: .top, spacing: 4) {
-                Text(text)
-                    .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(Color("DarkGreen").opacity(0.62))
-                    .lineLimit(2)
-
-                Spacer(minLength: 2)
-
-                Image(systemName: "chevron.right")
-                    .font(.system(size: 9, weight: .bold))
-                    .foregroundColor(Color("DarkGreen").opacity(0.42))
-            }
+            Text(text)
+                .font(.system(size: 9, weight: .medium))
+                .foregroundColor(Color("DarkGreen").opacity(0.62))
+                .lineLimit(4)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(8)
-        .frame(maxWidth: .infinity, minHeight: 118, alignment: .topLeading)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
         .background(Color.white.opacity(0.78))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
@@ -426,6 +434,106 @@ struct DiscoverPlantDetailView: View {
     private var difficultyTitle: String {
         guard let humidity = detail.maxHumidity else { return "Einfach" }
         return humidity > 70 ? "Mittel" : "Einfach"
+    }
+
+    private var normalizedPlantName: String {
+        "\(detail.plantName) \(detail.scientificName)".lowercased()
+    }
+
+    private var commonProblems: [PlantProblem] {
+        var problems: [PlantProblem] = []
+        let name = normalizedPlantName
+
+        if let soil = detail.maxSoilMoist {
+            if soil < 25 {
+                problems.append(PlantProblem(id: "mushy-roots", title: "Weiche Wurzeln", text: "Oft durch zu häufiges Gießen."))
+                problems.append(PlantProblem(id: "yellow-leaves-dry", title: "Gelbe Blätter", text: "Kann bei Staunässe auftreten."))
+            } else if soil > 60 {
+                problems.append(PlantProblem(id: "dry-edges", title: "Trockene Ränder", text: "Erde trocknet zu stark aus."))
+                problems.append(PlantProblem(id: "drooping", title: "Hängende Blätter", text: "Meist Wassermangel."))
+            } else {
+                problems.append(PlantProblem(id: "yellow-leaves", title: "Gelbe Blätter", text: "Oft zu viel Wasser."))
+            }
+        } else {
+            problems.append(PlantProblem(id: "watering", title: "Gießfehler", text: "Erde vor dem Gießen prüfen."))
+        }
+
+        if let maxLux = detail.maxLux {
+            if maxLux < 2500 {
+                problems.append(PlantProblem(id: "pale-leaves", title: "Blasse Blätter", text: "Standort eventuell zu hell."))
+            } else if maxLux > 15000 {
+                problems.append(PlantProblem(id: "sunburn", title: "Verbrannte Flecken", text: "Direkte Sonne langsam angewöhnen."))
+            } else {
+                problems.append(PlantProblem(id: "leggy-growth", title: "Langer Wuchs", text: "Meist zu wenig Licht."))
+            }
+        }
+
+        if let humidity = detail.maxHumidity, humidity > 70 {
+            problems.append(PlantProblem(id: "brown-tips", title: "Braune Spitzen", text: "Oft zu trockene Luft."))
+        }
+
+        if name.contains("calathea") || name.contains("maranta") || name.contains("fittonia") {
+            problems.append(PlantProblem(id: "crispy-leaves", title: "Eingerollte Blätter", text: "Luft zu trocken oder Wasser zu kalkhaltig."))
+        } else if name.contains("ficus") {
+            problems.append(PlantProblem(id: "leaf-drop", title: "Blattverlust", text: "Häufig nach Standortwechsel."))
+        } else if name.contains("alocasia") {
+            problems.append(PlantProblem(id: "spots", title: "Blattflecken", text: "Staunässe oder kalter Standort."))
+        } else if name.contains("monstera") || name.contains("philodendron") || name.contains("epipremnum") {
+            problems.append(PlantProblem(id: "small-leaves", title: "Kleine Blätter", text: "Mehr Licht oder Rankhilfe nötig."))
+        } else if name.contains("aloe") || name.contains("crassula") || name.contains("sansevieria") || name.contains("zamioculcas") {
+            problems.append(PlantProblem(id: "soft-leaves", title: "Weiche Blätter", text: "Meist ein Zeichen für zu viel Wasser."))
+        }
+
+        problems.append(PlantProblem(id: "pests", title: "Kleine Schädlinge", text: "Blattunterseiten regelmäßig prüfen."))
+
+        return Array(problems.prefix(3))
+    }
+
+    private var growthTips: [GrowthTip] {
+        var tips: [GrowthTip] = []
+        let normalizedName = normalizedPlantName
+
+        if let soil = detail.maxSoilMoist {
+            if soil < 25 {
+                tips.append(GrowthTip(id: "dry-soil", icon: "drop", title: "Erde gut antrocknen lassen", text: "Diese Pflanze verträgt zu nasse Erde schlecht. Gieße erst, wenn der Topf deutlich leichter wirkt."))
+            } else if soil > 60 {
+                tips.append(GrowthTip(id: "moist-soil", icon: "drop.fill", title: "Gleichmäßig feucht halten", text: "Halte das Substrat leicht feucht, vermeide aber stehendes Wasser im Übertopf."))
+            } else {
+                tips.append(GrowthTip(id: "moderate-soil", icon: "drop", title: "Mäßig gießen", text: "Prüfe die oberen 2–3 cm Erde. Sind sie trocken, ist ein guter Zeitpunkt zum Gießen."))
+            }
+        } else {
+            tips.append(GrowthTip(id: "check-soil", icon: "drop", title: "Erde vor dem Gießen prüfen", text: "Taste die oberste Erdschicht ab, statt nach festem Kalender zu gießen."))
+        }
+
+        if let maxLux = detail.maxLux {
+            if maxLux < 2500 {
+                tips.append(GrowthTip(id: "shade-light", icon: "sun.min", title: "Vor direkter Sonne schützen", text: "Ein heller Schattenplatz ist besser als direkte Mittagssonne."))
+            } else if maxLux > 15000 {
+                tips.append(GrowthTip(id: "bright-light", icon: "sun.max", title: "Sehr hell stellen", text: "Wähle einen hellen Platz am Fenster und gewöhne die Pflanze langsam an mehr Licht."))
+            } else {
+                tips.append(GrowthTip(id: "indirect-light", icon: "sun.max", title: "Indirektes Licht bevorzugen", text: "Ein heller Standort ohne starke Mittagssonne unterstützt gleichmäßiges Wachstum."))
+            }
+        }
+
+        if let humidity = detail.maxHumidity, humidity > 70 {
+            tips.append(GrowthTip(id: "humidity", icon: "humidity", title: "Luftfeuchte erhöhen", text: "Stelle die Pflanze nicht direkt an die Heizung und gruppiere sie mit anderen Pflanzen."))
+        }
+
+        if let minTemp = detail.minTemp, minTemp >= 18 {
+            tips.append(GrowthTip(id: "warm-place", icon: "thermometer.medium", title: "Warm und zugfrei halten", text: "Vermeide kalte Fensterbänke und starke Temperaturschwankungen."))
+        }
+
+        if normalizedName.contains("monstera") || normalizedName.contains("epipremnum") || normalizedName.contains("philodendron") {
+            tips.append(GrowthTip(id: "climbing-support", icon: "arrow.up.right", title: "Rankhilfe anbieten", text: "Eine Rankhilfe unterstützt größere Blätter und einen stabileren Wuchs."))
+        } else if normalizedName.contains("ficus") {
+            tips.append(GrowthTip(id: "stable-place", icon: "location", title: "Standort selten wechseln", text: "Ficus-Arten reagieren oft empfindlich auf häufige Standortwechsel."))
+        } else if normalizedName.contains("calathea") || normalizedName.contains("maranta") {
+            tips.append(GrowthTip(id: "soft-water", icon: "drop.degreesign", title: "Weiches Wasser nutzen", text: "Kalkarmes Wasser hilft, braune Blattspitzen zu vermeiden."))
+        } else {
+            tips.append(GrowthTip(id: "clean-leaves", icon: "leaf", title: "Blätter regelmäßig kontrollieren", text: "Entferne Staub und prüfe die Blattunterseiten gelegentlich auf Schädlinge."))
+        }
+
+        return Array(tips.prefix(3))
     }
 
     private var wateringDescription: String {
