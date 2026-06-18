@@ -289,9 +289,8 @@ struct JungleView: View {
             }
 
             HStack(spacing: 12) {
-                WishlistSummaryCard(title: "Gemerkte Pflanzen", icon: "heart.fill", count: wishlistItems.count)
-                WishlistSummaryCard(title: "Sammlung", icon: "camera.macro", count: 0)
-                WishlistSummaryCard(title: "Später kaufen", icon: "cart", count: wishlistItems.count)
+                WishlistSummaryCard(title: "Wunschliste", icon: "heart.fill", count: wishlistItems.count)
+                WishlistSummaryCard(title: "Sammlung", icon: "camera.macro", count: collectionItems.count)
             }
         }
     }
@@ -395,9 +394,14 @@ struct JungleView: View {
 
                         ScrollView(.horizontal, showsIndicators: false) {
                             LazyHStack(spacing: 12) {
-                                ForEach(discoverTips) { tip in
-                                    DiscoverTipCard(tip: tip)
-                                        .frame(width: 250)
+                                ForEach(discoverTips.prefix(4)) { tip in
+                                    Button {
+                                        selectedTipArticle = tip
+                                    } label: {
+                                        DiscoverTipCard(tip: tip)
+                                            .frame(width: 250)
+                                    }
+                                    .buttonStyle(.plain)
                                 }
                             }
                             .padding(.vertical, 2)
@@ -461,6 +465,7 @@ struct JungleView: View {
                     recommendedPlantCard(for: plant)
                 }
             }
+
         }
         .simultaneousGesture(
             DragGesture(minimumDistance: 30)
@@ -531,6 +536,7 @@ struct JungleView: View {
             return "Grüne Begleiter für dein Zuhause. Entdecke pflegeleichte Klassiker und besondere Schätze."
         }
     }
+
 
     private func recommendedPlantCard(for plant: DiscoverPlant, width: CGFloat? = nil) -> some View {
         DiscoverPlantCard(
@@ -697,8 +703,8 @@ struct JungleView: View {
                     tipTopicChips
                     recommendedTipSection
                     tipCategorySection
-                    allTipsSection
                     quizEntrySection
+                    allTipsSection
                 }
             }
         }
@@ -784,11 +790,33 @@ struct JungleView: View {
                         .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
+
+                    if topic == "Alle Themen" {
+                        quizTopicChip
+                    }
                 }
             }
             .padding(.vertical, 2)
         }
         .padding(.trailing, -20)
+    }
+
+    private var quizTopicChip: some View {
+        Button {
+            showsPlantQuiz = true
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: "questionmark.circle")
+                Text("Quiz")
+            }
+            .font(.system(size: 13, weight: .bold))
+            .foregroundColor(Color("DarkGreen").opacity(0.72))
+            .padding(.horizontal, 14)
+            .padding(.vertical, 9)
+            .background(Color.white.opacity(0.72))
+            .clipShape(Capsule())
+        }
+        .buttonStyle(.plain)
     }
 
     private var recommendedTipSection: some View {
@@ -825,25 +853,6 @@ struct JungleView: View {
                         }
                     } label: {
                         TipCategoryCard(category: category)
-                    }
-                    .buttonStyle(.plain)
-                }
-            }
-        }
-    }
-
-    private var allTipsSection: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text("Alle Tipps")
-                .font(.system(size: 19, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
-
-            VStack(spacing: 12) {
-                ForEach(discoverTips) { tip in
-                    Button {
-                        selectedTipArticle = tip
-                    } label: {
-                        TipListCard(tip: tip)
                     }
                     .buttonStyle(.plain)
                 }
@@ -893,6 +902,26 @@ struct JungleView: View {
             .buttonStyle(.plain)
         }
     }
+
+    private var allTipsSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Alle Tipps")
+                .font(.system(size: 19, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+
+            VStack(spacing: 12) {
+                ForEach(discoverTips) { tip in
+                    Button {
+                        selectedTipArticle = tip
+                    } label: {
+                        TipListCard(tip: tip)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+        }
+    }
+
 
     private var tipTopics: [String] {
         ["Alle Themen"] + Array(Set(discoverTips.map(\.category))).sorted()
@@ -1132,7 +1161,7 @@ private struct DiscoverTipCategory: Identifiable {
         DiscoverTipCategory(title: "Pflanzen-Basics", subtitle: "Für Einsteiger:innen", icon: "leaf", accent: .blue, filterTopic: "Pflanzen Basics"),
         DiscoverTipCategory(title: "Mythos oder Wahrheit", subtitle: "Aufgeklärt & getestet", icon: "questionmark.circle", accent: .purple, filterTopic: "Alle Themen"),
         DiscoverTipCategory(title: "Häufige Fehler", subtitle: "Und wie du sie vermeidest", icon: "exclamationmark.triangle", accent: Color("HTWOrange"), filterTopic: "Häufige Fehler"),
-        DiscoverTipCategory(title: "Good to know", subtitle: "Erstaunliche Fakten", icon: "star", accent: Color("HTWGreen"), filterTopic: "Good to know"),
+        DiscoverTipCategory(title: "Good to know", subtitle: "Erstaunliche Fakten", icon: "star", accent: .yellow.opacity(0.82), filterTopic: "Good to know"),
         DiscoverTipCategory(title: "Nachhaltig", subtitle: "Grün im besten Sinn", icon: "arrow.3.trianglepath", accent: Color("HTWGreen"), filterTopic: "Nachhaltig")
     ]
 }
@@ -1152,6 +1181,16 @@ private struct DiscoverTip: Identifiable, Hashable {
 
     func hash(into hasher: inout Hasher) {
         hasher.combine(id)
+    }
+
+    var categoryAccent: Color {
+        switch category {
+        case "Pflanzen Basics": return .blue
+        case "Häufige Fehler": return Color("HTWOrange")
+        case "Good to know": return .yellow.opacity(0.82)
+        case "Nachhaltig": return Color("HTWGreen")
+        default: return Color("HTWGreen")
+        }
     }
 
     var articleSubtitle: String {
@@ -1517,13 +1556,13 @@ private struct FeaturedTipCard: View {
             Text(tip.category)
         }
         .font(.system(size: 12, weight: .bold))
-        .foregroundColor(tip.accent)
+        .foregroundColor(tip.categoryAccent)
     }
 
     private var tipVisual: some View {
         ZStack {
             LinearGradient(
-                colors: [tip.accent.opacity(0.18), Color("HTWGreen").opacity(0.06)],
+                colors: [tip.categoryAccent.opacity(0.18), Color("HTWGreen").opacity(0.06)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -1549,7 +1588,7 @@ private struct TipListCard: View {
                     Text(tip.category)
                 }
                 .font(.system(size: 11, weight: .bold))
-                .foregroundColor(tip.accent)
+                .foregroundColor(tip.categoryAccent)
 
                 Text(tip.title)
                     .font(.system(size: 15, weight: .bold))
@@ -1572,7 +1611,7 @@ private struct TipListCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8)
-                .fill(tip.accent)
+                .fill(tip.categoryAccent)
                 .frame(width: 4)
         }
         .shadow(color: Color("DarkGreen").opacity(0.06), radius: 10, x: 0, y: 5)
@@ -1581,7 +1620,7 @@ private struct TipListCard: View {
     private var tipVisual: some View {
         ZStack {
             LinearGradient(
-                colors: [tip.accent.opacity(0.16), Color("HTWGreen").opacity(0.05)],
+                colors: [tip.categoryAccent.opacity(0.16), Color("HTWGreen").opacity(0.05)],
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
@@ -1600,12 +1639,12 @@ private struct DiscoverTipCard: View {
     var body: some View {
         HStack(spacing: 10) {
             RoundedRectangle(cornerRadius: 8)
-                .fill(Color("HTWGreen").opacity(0.14))
+                .fill(tip.categoryAccent.opacity(0.14))
                 .frame(width: 58, height: 76)
                 .overlay {
                     Image(systemName: tip.icon)
                         .font(.system(size: 24, weight: .semibold))
-                        .foregroundColor(Color("HTWGreen"))
+                        .foregroundColor(tip.categoryAccent)
                 }
 
             VStack(alignment: .leading, spacing: 5) {
@@ -1639,18 +1678,35 @@ private struct PlantQuizQuestion: Identifiable {
     let question: String
     let answers: [String]
     let correctAnswer: String
+    let explanation: String
 }
 
 private struct PlantQuizView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var currentQuestionIndex = 0
     @State private var score = 0
+    @State private var selectedAnswer: String?
     @State private var isFinished = false
 
     private let questions = [
-        PlantQuizQuestion(question: "Woran erkennst du am sichersten, dass deine Pflanze Wasser braucht?", answers: ["Die Blätter sind grün", "Die obere Erde ist trocken", "Es ist Sonntag"], correctAnswer: "Die obere Erde ist trocken"),
-        PlantQuizQuestion(question: "Was solltest du nach dem Gießen aus dem Übertopf entfernen?", answers: ["Stehendes Wasser", "Alle Blätter", "Die oberste Erdschicht"], correctAnswer: "Stehendes Wasser"),
-        PlantQuizQuestion(question: "Wann wachsen viele Zimmerpflanzen langsamer?", answers: ["Im Winter", "Direkt nach jedem Gießen", "Nur bei Regen"], correctAnswer: "Im Winter")
+        PlantQuizQuestion(
+            question: "Woran erkennst du am sichersten, dass deine Pflanze Wasser braucht?",
+            answers: ["Die Blätter sind grün", "Die obere Erde ist trocken", "Es ist Sonntag"],
+            correctAnswer: "Die obere Erde ist trocken",
+            explanation: "Die obere Erdschicht zeigt dir besser als ein fester Wochentag, ob deine Pflanze gerade Wasser braucht."
+        ),
+        PlantQuizQuestion(
+            question: "Was solltest du nach dem Gießen aus dem Übertopf entfernen?",
+            answers: ["Stehendes Wasser", "Alle Blätter", "Die oberste Erdschicht"],
+            correctAnswer: "Stehendes Wasser",
+            explanation: "Stehendes Wasser kann die Wurzeln dauerhaft nass halten und dadurch Wurzelfäule begünstigen."
+        ),
+        PlantQuizQuestion(
+            question: "Wann wachsen viele Zimmerpflanzen langsamer?",
+            answers: ["Im Winter", "Direkt nach jedem Gießen", "Nur bei Regen"],
+            correctAnswer: "Im Winter",
+            explanation: "Im Winter bekommen viele Zimmerpflanzen weniger Licht und brauchen deshalb oft weniger Wasser und Dünger."
+        )
     ]
 
     var body: some View {
@@ -1687,27 +1743,41 @@ private struct PlantQuizView: View {
                 .foregroundColor(Color("HTWGreen"))
                 .padding(.top, 12)
 
-            Text(questions[currentQuestionIndex].question)
+            let question = questions[currentQuestionIndex]
+
+            Text(question.question)
                 .font(.system(size: 24, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
                 .fixedSize(horizontal: false, vertical: true)
 
             VStack(spacing: 12) {
-                ForEach(questions[currentQuestionIndex].answers, id: \.self) { answer in
+                ForEach(question.answers, id: \.self) { answer in
                     Button {
                         selectAnswer(answer)
                     } label: {
-                        Text(answer)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundColor(Color("DarkGreen"))
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 14)
-                            .background(Color.white.opacity(0.9))
-                            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                        HStack(spacing: 10) {
+                            Text(answer)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+
+                            if let icon = answerIcon(for: answer, in: question) {
+                                Image(systemName: icon)
+                            }
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(answerForegroundColor(for: answer, in: question))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 14)
+                        .background(answerBackgroundColor(for: answer, in: question))
+                        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                     }
                     .buttonStyle(.plain)
+                    .disabled(selectedAnswer != nil)
                 }
+            }
+
+            if let selectedAnswer {
+                quizExplanation(for: question, selectedAnswer: selectedAnswer)
+                nextQuestionButton
             }
 
             Spacer()
@@ -1715,6 +1785,89 @@ private struct PlantQuizView: View {
         .padding(.horizontal, 22)
         .padding(.top, 54)
         .padding(.bottom, 36)
+    }
+
+    private func quizExplanation(for question: PlantQuizQuestion, selectedAnswer: String) -> some View {
+        let isCorrect = selectedAnswer == question.correctAnswer
+
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: isCorrect ? "checkmark.circle.fill" : "xmark.circle.fill")
+                Text(isCorrect ? "Richtig" : "Leider falsch")
+            }
+            .font(.system(size: 15, weight: .bold))
+            .foregroundColor(isCorrect ? Color("HTWGreen") : .red.opacity(0.78))
+
+            Text(question.explanation)
+                .font(.system(size: 14, weight: .semibold))
+                .lineSpacing(3)
+                .foregroundColor(Color("DarkGreen").opacity(0.68))
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.white.opacity(0.9))
+        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+    }
+
+    private var nextQuestionButton: some View {
+        Button {
+            advanceQuiz()
+        } label: {
+            HStack {
+                Text(currentQuestionIndex == questions.count - 1 ? "Ergebnis anzeigen" : "Weiter")
+                Image(systemName: "arrow.right")
+            }
+            .font(.system(size: 15, weight: .bold))
+            .foregroundColor(.white)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 14)
+            .background(Color("HTWGreen"))
+            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func answerBackgroundColor(for answer: String, in question: PlantQuizQuestion) -> Color {
+        guard let selectedAnswer else { return Color.white.opacity(0.9) }
+
+        if answer == question.correctAnswer {
+            return Color("HTWGreen").opacity(0.18)
+        }
+
+        if answer == selectedAnswer {
+            return Color.red.opacity(0.14)
+        }
+
+        return Color.white.opacity(0.72)
+    }
+
+    private func answerForegroundColor(for answer: String, in question: PlantQuizQuestion) -> Color {
+        guard let selectedAnswer else { return Color("DarkGreen") }
+
+        if answer == question.correctAnswer {
+            return Color("HTWGreen")
+        }
+
+        if answer == selectedAnswer {
+            return .red.opacity(0.82)
+        }
+
+        return Color("DarkGreen").opacity(0.46)
+    }
+
+    private func answerIcon(for answer: String, in question: PlantQuizQuestion) -> String? {
+        guard let selectedAnswer else { return nil }
+
+        if answer == question.correctAnswer {
+            return "checkmark.circle.fill"
+        }
+
+        if answer == selectedAnswer {
+            return "xmark.circle.fill"
+        }
+
+        return nil
     }
 
     private var quizHeader: some View {
@@ -1783,20 +1936,27 @@ private struct PlantQuizView: View {
     }
 
     private func selectAnswer(_ answer: String) {
+        guard selectedAnswer == nil else { return }
+
+        selectedAnswer = answer
         if answer == questions[currentQuestionIndex].correctAnswer {
             score += 1
         }
+    }
 
+    private func advanceQuiz() {
         if currentQuestionIndex == questions.count - 1 {
             isFinished = true
         } else {
             currentQuestionIndex += 1
+            selectedAnswer = nil
         }
     }
 
     private func restartQuiz() {
         currentQuestionIndex = 0
         score = 0
+        selectedAnswer = nil
         isFinished = false
     }
 }
@@ -1950,7 +2110,7 @@ private struct TipArticleDetailView: View {
                 .background(Color.white.opacity(0.88))
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(.horizontal, 16)
-                .offset(y: -26)
+                .padding(.top, 12)
             }
             .padding(.bottom, 40)
         }
@@ -1958,7 +2118,7 @@ private struct TipArticleDetailView: View {
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .contentShape(Rectangle())
-        .highPriorityGesture(
+        .simultaneousGesture(
             DragGesture(minimumDistance: 16)
                 .onEnded { value in
                     guard value.startLocation.x < 70,
@@ -2007,7 +2167,7 @@ private struct TipArticleDetailView: View {
             Text(tip.category)
         }
         .font(.system(size: 14, weight: .bold))
-        .foregroundColor(tip.accent)
+        .foregroundColor(tip.categoryAccent)
     }
 
     private var metaRow: some View {
