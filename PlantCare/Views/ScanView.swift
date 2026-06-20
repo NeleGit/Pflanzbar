@@ -209,16 +209,77 @@ struct ScanView: View {
                             .clipShape(Capsule())
                         }
                     }
+
+                    // DEBUG: Quick test buttons
+                    HStack(spacing: 10) {
+                        Button("🌿 Monstera") {
+                            identifiedPlant = PlantModel(
+                                scientificName: "Monstera deliciosa",
+                                commonName: "Monstera",
+                                family: "Araceae",
+                                confidence: 0.95,
+                                imageURL: "https://opb-img.plantbook.io/monstera%20deliciosa.jpg"
+                            )
+                            careMinLux = 800
+                            careMaxLux = 15000
+                            careMinTemp = 12
+                            careMaxTemp = 32
+                            careMinHumid = 30
+                            careMaxHumid = 85
+                            careMaxSoilMoist = 45
+                            wikiDetail = WikiPlantDetail(title: "Monstera deliciosa", extract: "Monstera deliciosa is a species of flowering plant native to tropical forests of southern Mexico.", cultivationText: nil, imageURL: nil)
+                            showPlantCard = true
+                            cameraManager.stop()
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.white.opacity(0.2))
+                        .clipShape(Capsule())
+
+                        Button("🌵 Aloe") {
+                            identifiedPlant = PlantModel(
+                                scientificName: "Aloe vera",
+                                commonName: "Aloe Vera",
+                                family: "Asphodelaceae",
+                                confidence: 0.88,
+                                imageURL: "https://opb-img.plantbook.io/aloe%20vera.jpg"
+                            )
+                            careMinLux = 2500
+                            careMaxLux = 25000
+                            careMinTemp = 10
+                            careMaxTemp = 35
+                            careMinHumid = 20
+                            careMaxHumid = 40
+                            careMaxSoilMoist = 20
+                            wikiDetail = WikiPlantDetail(title: "Aloe vera", extract: "Aloe vera is a succulent plant species that is found in many household products.", cultivationText: nil, imageURL: nil)
+                            showPlantCard = true
+                            cameraManager.stop()
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(.white)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 8)
+                        .background(Color.white.opacity(0.2))
+                        .clipShape(Capsule())
+                    }
                 }
                 .padding(.bottom, 40)
             }
             } // end else (camera allowed)
         }
         .tint(.red)
-        .preferredColorScheme(.light)
         .onAppear {
             checkCameraPermission()
             cameraManager.start()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openManualSearch)) { _ in
+            showManualSearch = true
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .dismissAllSheets)) { _ in
+            showPlantCard = false
+            showManualSearch = false
         }
         .onDisappear {
             cameraManager.stop()
@@ -283,13 +344,6 @@ struct ScanView: View {
                 maxHumidity: careMaxHumid,
                 maxSoilMoist: careMaxSoilMoist
             )
-            .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Fertig") {
-                        showPlantCard = false
-                    }
-                }
-            }
         }
     }
 
@@ -341,6 +395,7 @@ struct ScanView: View {
                     }
 
                     showPlantCard = true
+                    cameraManager.stop()
                 } else {
                     errorMessage = "Die Pflanze konnte nicht identifiziert werden."
                     showErrorAlert = true

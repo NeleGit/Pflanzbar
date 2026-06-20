@@ -136,6 +136,14 @@ struct ManualSearchView: View {
                         dismiss()
                     }
                 }
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fertig") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color("HTWGreen"))
+                }
             }
             // Navigate to plant card (with back button)
             .navigationDestination(isPresented: $navigateToCard) {
