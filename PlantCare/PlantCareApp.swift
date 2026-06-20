@@ -11,6 +11,8 @@ import SwiftUI
 struct PlantCareApp: App {
     // Controls whether the splash screen is visible
     @State private var showSplash: Bool = true
+    // Shared plant storage (JSON persistence)
+    @StateObject private var plantStorage = PlantStorageService()
 
     var body: some Scene {
         WindowGroup {
@@ -26,6 +28,7 @@ struct PlantCareApp: App {
                     }
             } else {
                 MainView()
+                    .environmentObject(plantStorage)
             }
         }
     }

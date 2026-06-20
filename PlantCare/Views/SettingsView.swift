@@ -13,6 +13,8 @@ import EventKit
 
 // Settings screen: App preferences and user profile
 struct SettingsView: View {
+    // Storage access for debug reset
+    @EnvironmentObject var plantStorage: PlantStorageService
     // Toggle state for notifications
     @State private var notificationsEnabled: Bool = true
     // Default reminder time
@@ -124,6 +126,30 @@ struct SettingsView: View {
                     }
                     .background(Color.white.opacity(0.6))
                     .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+
+                // ⚠️ DEBUG ONLY – Remove this section before release!
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("🛠 Debug (Dev Only)")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.red)
+
+                    Button {
+                        plantStorage.plants.removeAll()
+                        plantStorage.rooms = ["Wohnzimmer", "Schlafzimmer", "Küche", "Balkon"]
+                        plantStorage.clearAllData()
+                    } label: {
+                        HStack {
+                            Image(systemName: "trash")
+                            Text("Alle Daten löschen (JSON reset)")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.red)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
                 }
 
             }

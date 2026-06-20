@@ -7,6 +7,13 @@
 
 import SwiftUI
 
+// Notification names for cross-view navigation
+extension Notification.Name {
+    static let switchToTab = Notification.Name("switchToTab")
+    static let openManualSearch = Notification.Name("openManualSearch")
+    static let dismissAllSheets = Notification.Name("dismissAllSheets")
+}
+
 // Root view with iOS 26 Liquid Glass tab navigation
 struct MainView: View {
     @State private var selectedTab: Int = 0
@@ -40,12 +47,17 @@ struct MainView: View {
         }
         .onChange(of: selectedTab) { _, newTab in
             guard newTab == 2 else { return }
-
             permissionCoordinator.requestCameraPermissionIfNeeded()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .switchToTab)) { notification in
+            if let tab = notification.object as? Int {
+                selectedTab = tab
+            }
         }
     }
 }
 
 #Preview {
     MainView()
+        .environmentObject(PlantStorageService())
 }

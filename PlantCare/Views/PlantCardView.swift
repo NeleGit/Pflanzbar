@@ -22,47 +22,23 @@ struct PlantCardView: View {
     var maxHumidity: Int?
     var maxSoilMoist: Int?
 
+    // Show add plant form
+    @State private var showAddPlant: Bool = false
+    // Access shared storage
+    @EnvironmentObject var plantStorage: PlantStorageService
+
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 20) {
-                // Action buttons at the top
-                HStack(spacing: 12) {
-                    // Add to collection button
-                    Button {
-                        // TODO: Add to collection
-                    } label: {
-                        HStack(spacing: 6) {
-                            Image(systemName: "plus")
-                            Text("Zur Sammlung")
-                        }
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .glassEffect(.regular.tint(Color("HTWGreen").opacity(0.3)), in: .capsule)
-                    }
-
-                    // Wishlist button
-                    Button {
-                        // TODO: Add to wishlist
-                    } label: {
-                        Image(systemName: "bookmark")
-                            .font(.system(size: 16, weight: .semibold))
-                            .foregroundColor(Color("DarkGreen"))
-                            .padding(10)
-                            .glassEffect(.regular.tint(Color("HTWGreen").opacity(0.3)), in: .circle)
-                    }
-
-                    Spacer()
-                }
-
-                // Plant image (full width, fade at bottom)
-                ZStack(alignment: .bottom) {
-                    if let imageURL = imageURL, let url = URL(string: imageURL) {
-                        AsyncImage(url: url) { image in
-                            image
-                                .resizable()
-                                .scaledToFill()
+        VStack(spacing: 0) {
+            // Scrollable content in the middle
+            ScrollView {
+                VStack(alignment: .leading, spacing: 20) {
+                    // Plant image (full width, fade at bottom)
+                    ZStack(alignment: .bottom) {
+                        if let imageURL = imageURL, let url = URL(string: imageURL) {
+                            AsyncImage(url: url) { image in
+                                image
+                                    .resizable()
+                                    .scaledToFill()
                                 .frame(maxWidth: .infinity, maxHeight: 280)
                                 .clipped()
                                 .mask(
@@ -137,8 +113,6 @@ struct PlantCardView: View {
                     careValuesSection
                 }
 
-                Divider()
-
                 // About section
                 VStack(alignment: .leading, spacing: 8) {
                     Text("About")
@@ -147,16 +121,76 @@ struct PlantCardView: View {
 
                     FormattedWikiText(text: description)
                 }
-
-                // Wikipedia link
-                wikiLink
             }
             .padding(24)
-            .padding(.bottom, 40)
+            .padding(.bottom, 20)
+            }
+
+            // Fixed Wikipedia link at the bottom
+            if let wikiURL = wikiURL, let url = URL(string: wikiURL) {
+                Link(destination: url) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "link")
+                        Text("Auf Wikipedia ansehen")
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color.white.opacity(0.8))
+                    .clipShape(Capsule())
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
+                .padding(.top, 8)
+            }
         }
         .background(Color("Sand").ignoresSafeArea())
         .navigationTitle(plantName)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .topBarLeading) {
+                Button {
+                    // TODO: Add to wishlist
+                } label: {
+                    Image(systemName: "bookmark")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .padding(7)
+                        .background(Color.white.opacity(0.8))
+                        .clipShape(Circle())
+                }
+            }
+            ToolbarItem(placement: .topBarTrailing) {
+                Button {
+                    showAddPlant = true
+                } label: {
+                    HStack(spacing: 4) {
+                        Image(systemName: "plus")
+                        Text("Sammlung")
+                    }
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 7)
+                    .background(Color.white.opacity(0.8))
+                    .clipShape(Capsule())
+                }
+            }
+        }
+        .navigationDestination(isPresented: $showAddPlant) {
+            AddPlantView(
+                plantName: plantName,
+                scientificName: scientificName,
+                imageURL: imageURL,
+                maxLux: maxLux,
+                maxSoilMoist: maxSoilMoist,
+                minTemp: minTemp,
+                maxTemp: maxTemp,
+                maxHumidity: maxHumidity,
+                storage: plantStorage
+            )
+        }
     }
 
     // MARK: - Subviews

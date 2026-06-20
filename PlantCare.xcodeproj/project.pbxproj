@@ -288,12 +288,17 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PlantCare/PlantCare.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = UX638H4454;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PlantCare/Info.plist;
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Pflanzbar uses calendar access to add plant care reminders to your calendar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pflanzbar uses the camera to scan and identify your plants.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pflanzbar uses your location to adapt plant care reminders to your local conditions.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pflanzbar uses photo library access so you can choose plant photos for scanning.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -304,8 +309,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.omid.Pflanzbar-com.omid.Pflanzbcom.omid.pflanzbar";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.omid.pflanzbar-com.omid.pflanzbar";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
@@ -322,12 +328,17 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
 				CODE_SIGN_ENTITLEMENTS = PlantCare/PlantCare.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = UX638H4454;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PlantCare/Info.plist;
+				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Pflanzbar uses calendar access to add plant care reminders to your calendar.";
+				INFOPLIST_KEY_NSCameraUsageDescription = "Pflanzbar uses the camera to scan and identify your plants.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pflanzbar uses your location to adapt plant care reminders to your local conditions.";
+				INFOPLIST_KEY_NSPhotoLibraryUsageDescription = "Pflanzbar uses photo library access so you can choose plant photos for scanning.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -338,8 +349,9 @@
 					"@executable_path/Frameworks",
 				);
 				MARKETING_VERSION = 1.0;
-				PRODUCT_BUNDLE_IDENTIFIER = "com.omid.Pflanzbar-com.omid.Pflanzbcom.omid.pflanzbar";
+				PRODUCT_BUNDLE_IDENTIFIER = "com.omid.pflanzbar-com.omid.pflanzbar";
 				PRODUCT_NAME = "$(TARGET_NAME)";
+				PROVISIONING_PROFILE_SPECIFIER = "";
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
 				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
