@@ -17,6 +17,8 @@ struct HomeView: View {
 
     // Weather state
     @State private var weather: WeatherData?
+    @State private var weatherErrorMessage: String?
+    @State private var isLoadingWeather: Bool = true
     @StateObject private var locationManager = HomeLocationManager()
     private let weatherService = WeatherService()
 
@@ -148,7 +150,23 @@ struct HomeView: View {
                         .font(.system(size: 11, weight: .medium))
                         .foregroundColor(Color("HTWBlue"))
                 }
-            } else {
+            } else if let weatherErrorMessage {
+                Image(systemName: "wifi.exclamationmark")
+                    .font(.system(size: 26, weight: .semibold))
+                    .foregroundColor(Color("HTWOrange"))
+
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("Wetter nicht verfügbar")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+                    Text(weatherErrorMessage)
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.64))
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+
+                Spacer(minLength: 0)
+            } else if isLoadingWeather {
                 ProgressView()
                     .frame(maxWidth: .infinity)
             }
@@ -160,6 +178,9 @@ struct HomeView: View {
 
     // Fetch weather using current location
     private func loadWeather() async {
+        isLoadingWeather = true
+        weatherErrorMessage = nil
+
         // Wait briefly for location
         try? await Task.sleep(nanoseconds: 2_000_000_000)
 
@@ -170,9 +191,11 @@ struct HomeView: View {
             weather = try await weatherService.fetchWeather(latitude: lat, longitude: lon)
         } catch {
             print("[Weather] Error: \(error)")
-            // Show fallback data so the UI doesn't spin forever
-            weather = WeatherData(temperature: 0, condition: "Nicht verfügbar", icon: "cloud.fill", isRaining: false, isThunderstorm: false)
+            weather = nil
+            weatherErrorMessage = "Prüfe deine Internetverbindung und versuche es später erneut."
         }
+
+        isLoadingWeather = false
     }
 
     private var todaySection: some View {
