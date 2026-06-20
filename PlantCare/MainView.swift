@@ -34,9 +34,7 @@ struct MainView: View {
             }
 
             Tab("Sammlung", systemImage: "camera.macro", value: 3) {
-                PlanView {
-                    selectedTab = 2
-                }
+                PlanView()
             }
 
             Tab("Settings", systemImage: "gearshape", value: 4) {
