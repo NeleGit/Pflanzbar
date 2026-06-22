@@ -65,7 +65,7 @@ class OpenPlantbookService {
     }
 
     // Get detailed care values for a specific plant
-    func getDetail(pid: String) async throws -> (minLux: Int, maxLux: Int, minTemp: Int, maxTemp: Int, minHumid: Int, maxHumid: Int, minSoil: Int, maxSoil: Int, imageURL: String?) {
+    func getDetail(pid: String) async throws -> (minLux: Int, maxLux: Int, minTemp: Int, maxTemp: Int, minHumid: Int, maxHumid: Int, minSoil: Int, maxSoil: Int, minSoilEc: Int, maxSoilEc: Int, imageURL: String?) {
         let token = try await getToken()
         let encoded = pid.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? pid
         let url = URL(string: "\(baseURL)/plant/detail/\(encoded)/")!
@@ -85,6 +85,8 @@ class OpenPlantbookService {
             maxHumid: json["max_env_humid"] as? Int ?? 0,
             minSoil: json["min_soil_moist"] as? Int ?? 0,
             maxSoil: json["max_soil_moist"] as? Int ?? 0,
+            minSoilEc: json["min_soil_ec"] as? Int ?? 0,
+            maxSoilEc: json["max_soil_ec"] as? Int ?? 0,
             imageURL: json["image_url"] as? String
         )
     }

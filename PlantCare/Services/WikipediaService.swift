@@ -80,12 +80,9 @@ class WikipediaService {
             ?? extractSection(from: extract, section: "Growing")
             ?? extractSection(from: extract, section: "Culture")
 
-        // Build a useful description: intro + cultivation
+        // Build a useful description: intro only (cultivation is separate)
         let intro = extractIntro(from: extract)
-        var usefulText = intro
-        if let cultivation = cultivationText {
-            usefulText += "\n\n**Cultivation:**\n" + cultivation
-        }
+        let usefulText = intro
 
         return WikiPlantDetail(title: title, extract: usefulText, cultivationText: cultivationText, imageURL: imageURL)
     }

@@ -23,6 +23,7 @@ struct ManualSearchView: View {
     @State private var cardScientificName: String = ""
     @State private var cardImageURL: String?
     @State private var cardDescription: String = ""
+    @State private var cardCultivationText: String?
     @State private var cardWikiURL: String?
     @State private var careMinLux: Int?
     @State private var careMaxLux: Int?
@@ -59,8 +60,7 @@ struct ManualSearchView: View {
                     }
                 }
                 .padding()
-                .background(Color("Sand").opacity(0.8))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
+                .glassBox(cornerRadius: 14)
                 .padding(.horizontal, 20)
                 .padding(.top, 12)
 
@@ -69,11 +69,11 @@ struct ManualSearchView: View {
                     searchPlant()
                 } label: {
                     Text("Suchen")
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color("Sand"))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(Color("DarkGreen"))
+                        .padding(.vertical, 12)
+                        .background(Color("HTWGreen"))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
                 .padding(.horizontal, 20)
@@ -152,6 +152,7 @@ struct ManualSearchView: View {
                     scientificName: cardScientificName,
                     imageURL: cardImageURL,
                     description: cardDescription,
+                    cultivationText: cardCultivationText,
                     wikiURL: cardWikiURL,
                     minLux: careMinLux,
                     maxLux: careMaxLux,
@@ -212,9 +213,11 @@ struct ManualSearchView: View {
             if let firstWiki = wikiResults?.first {
                 let detail = try? await wikiService.getDetail(pageId: firstWiki.pageId)
                 cardDescription = detail?.extract ?? "Keine Beschreibung verfügbar."
+                cardCultivationText = detail?.cultivationText
                 cardWikiURL = "https://en.wikipedia.org/wiki/\(firstWiki.title.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? firstWiki.title)"
             } else {
                 cardDescription = "Keine Wikipedia-Beschreibung gefunden."
+                cardCultivationText = nil
             }
 
             isLoadingDetail = false
@@ -227,6 +230,7 @@ struct ManualSearchView: View {
         cardScientificName = ""
         cardImageURL = nil
         cardDescription = ""
+        cardCultivationText = nil
         cardWikiURL = nil
         careMinLux = nil
         careMaxLux = nil
