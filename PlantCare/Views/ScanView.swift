@@ -43,6 +43,8 @@ struct ScanView: View {
     @State private var careMinHumid: Int?
     @State private var careMaxHumid: Int?
     @State private var careMaxSoilMoist: Int?
+    @State private var careMinSoilEc: Int?
+    @State private var careMaxSoilEc: Int?
 
     // Camera permission state
     @State private var cameraPermissionDenied: Bool = false
@@ -213,23 +215,7 @@ struct ScanView: View {
                     // DEBUG: Quick test buttons
                     HStack(spacing: 10) {
                         Button("🌿 Monstera") {
-                            identifiedPlant = PlantModel(
-                                scientificName: "Monstera deliciosa",
-                                commonName: "Monstera",
-                                family: "Araceae",
-                                confidence: 0.95,
-                                imageURL: "https://opb-img.plantbook.io/monstera%20deliciosa.jpg"
-                            )
-                            careMinLux = 800
-                            careMaxLux = 15000
-                            careMinTemp = 12
-                            careMaxTemp = 32
-                            careMinHumid = 30
-                            careMaxHumid = 85
-                            careMaxSoilMoist = 45
-                            wikiDetail = WikiPlantDetail(title: "Monstera deliciosa", extract: "Monstera deliciosa is a species of flowering plant native to tropical forests of southern Mexico.", cultivationText: nil, imageURL: nil)
-                            showPlantCard = true
-                            cameraManager.stop()
+                            loadTestMonstera()
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white)
@@ -239,23 +225,7 @@ struct ScanView: View {
                         .clipShape(Capsule())
 
                         Button("🌵 Aloe") {
-                            identifiedPlant = PlantModel(
-                                scientificName: "Aloe vera",
-                                commonName: "Aloe Vera",
-                                family: "Asphodelaceae",
-                                confidence: 0.88,
-                                imageURL: "https://opb-img.plantbook.io/aloe%20vera.jpg"
-                            )
-                            careMinLux = 2500
-                            careMaxLux = 25000
-                            careMinTemp = 10
-                            careMaxTemp = 35
-                            careMinHumid = 20
-                            careMaxHumid = 40
-                            careMaxSoilMoist = 20
-                            wikiDetail = WikiPlantDetail(title: "Aloe vera", extract: "Aloe vera is a succulent plant species that is found in many household products.", cultivationText: nil, imageURL: nil)
-                            showPlantCard = true
-                            cameraManager.stop()
+                            loadTestAloe()
                         }
                         .font(.system(size: 13, weight: .semibold))
                         .foregroundColor(.white)
@@ -335,6 +305,7 @@ struct ScanView: View {
                 scientificName: plant.scientificName,
                 imageURL: plant.imageURL,
                 description: wikiDetail?.extract ?? "Keine Beschreibung verfügbar.",
+                cultivationText: wikiDetail?.cultivationText,
                 wikiURL: wikiLink,
                 minLux: careMinLux,
                 maxLux: careMaxLux,
@@ -342,7 +313,12 @@ struct ScanView: View {
                 maxTemp: careMaxTemp,
                 minHumidity: careMinHumid,
                 maxHumidity: careMaxHumid,
-                maxSoilMoist: careMaxSoilMoist
+                maxSoilMoist: careMaxSoilMoist,
+                confidence: plant.confidence,
+                family: plant.family,
+                commonNames: plant.commonNames,
+                minSoilEc: careMinSoilEc,
+                maxSoilEc: careMaxSoilEc
             )
         }
     }
@@ -351,6 +327,64 @@ struct ScanView: View {
     private func checkCameraPermission() {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         cameraPermissionDenied = (status == .denied || status == .restricted)
+    }
+
+    // ⚠️ DEBUG ONLY – Remove before release!
+    private func loadTestMonstera() {
+        identifiedPlant = PlantModel(
+            scientificName: "Monstera deliciosa",
+            commonName: "Monstera",
+            commonNames: ["Monstera", "Fensterblatt", "Swiss Cheese Plant"],
+            family: "Araceae",
+            confidence: 0.95,
+            imageURL: "https://opb-img.plantbook.io/monstera%20deliciosa.jpg"
+        )
+        careMinLux = 800
+        careMaxLux = 15000
+        careMinTemp = 12
+        careMaxTemp = 32
+        careMinHumid = 30
+        careMaxHumid = 85
+        careMaxSoilMoist = 45
+        showPlantCard = true
+        cameraManager.stop()
+        Task {
+            let wiki = WikipediaService()
+            if let results = try? await wiki.search(query: "Monsterax deliciosa"),
+               let first = results.first {
+                let detail: WikiPlantDetail? = try? await wiki.getDetail(pageId: first.pageId)
+                await MainActor.run { wikiDetail = detail }
+            }
+        }
+    }
+
+    // ⚠️ DEBUG ONLY – Remove before release!
+    private func loadTestAloe() {
+        identifiedPlant = PlantModel(
+            scientificName: "Aloe vera",
+            commonName: "Aloe Vera",
+            commonNames: ["Aloe Vera", "Echte Aloe", "Wüstenlilie"],
+            family: "Asphodelaceae",
+            confidence: 0.88,
+            imageURL: "https://opb-img.plantbook.io/aloe%20vera.jpg"
+        )
+        careMinLux = 2500
+        careMaxLux = 25000
+        careMinTemp = 10
+        careMaxTemp = 35
+        careMinHumid = 20
+        careMaxHumid = 40
+        careMaxSoilMoist = 20
+        showPlantCard = true
+        cameraManager.stop()
+        Task {
+            let wiki = WikipediaService()
+            if let results = try? await wiki.search(query: "Aloe vera"),
+               let first = results.first {
+                let detail: WikiPlantDetail? = try? await wiki.getDetail(pageId: first.pageId)
+                await MainActor.run { wikiDetail = detail }
+            }
+        }
     }
 
     // Identify plant via PlantNet + fetch Wikipedia + Plantbook
@@ -391,6 +425,8 @@ struct ScanView: View {
                             careMinHumid = care.minHumid
                             careMaxHumid = care.maxHumid
                             careMaxSoilMoist = care.maxSoil
+                            careMinSoilEc = care.minSoilEc
+                            careMaxSoilEc = care.maxSoilEc
                         }
                     }
 

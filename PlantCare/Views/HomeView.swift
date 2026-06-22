@@ -35,16 +35,16 @@ struct HomeView: View {
 
     var body: some View {
         ScrollView(showsIndicators: false) {
-            VStack(alignment: .leading, spacing: 22) {
+            VStack(alignment: .leading, spacing: 24) {
                 topBar
                 weatherCard
                 heroCard
                 quickActions
                 todaySection
             }
-            .padding(.horizontal, 24)
+            .padding(.horizontal, 20)
             .padding(.top, 20)
-            .padding(.bottom, 120)
+            .padding(.bottom, 100)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(BackgroundView())
@@ -70,7 +70,7 @@ struct HomeView: View {
                 Image(systemName: "bell.fill")
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 44, height: 44)
+                    .frame(width: 40, height: 40)
                     .background(Color.white)
                     .clipShape(Circle())
             }
@@ -108,9 +108,7 @@ struct HomeView: View {
             }
         }
         .padding(20)
-        .background(Color.white.opacity(0.94))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .shadow(color: Color("DarkGreen").opacity(0.14), radius: 20, x: 0, y: 12)
+        .glassBox(cornerRadius: 14)
         .padding(.top, 8)
     }
 
@@ -172,8 +170,7 @@ struct HomeView: View {
             }
         }
         .padding(16)
-        .background(Color.white.opacity(0.90))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassBox(cornerRadius: 14)
     }
 
     // Fetch weather using current location
@@ -246,7 +243,6 @@ private struct HomeMetric: View {
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(Color("Sand").opacity(0.64))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 }
 
@@ -280,8 +276,7 @@ private struct HomeActionButton: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(16)
-            .background(Color.white.opacity(0.90))
-            .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+            .glassBox(cornerRadius: 14)
         }
     }
 }
@@ -319,8 +314,7 @@ private struct HomeTaskRow: View {
             .accessibilityLabel("\(task.title) erledigen")
         }
         .padding(14)
-        .background(Color.white.opacity(0.90))
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassBox(cornerRadius: 14)
     }
 }
 

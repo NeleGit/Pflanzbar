@@ -68,6 +68,7 @@ class PlantNetService {
         return PlantModel(
             scientificName: scientificName,
             commonName: commonNames.first ?? scientificName,
+            commonNames: commonNames,
             family: family,
             confidence: score,
             imageURL: resultImageURL
