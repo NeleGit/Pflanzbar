@@ -45,5 +45,20 @@ class HomeLocationManager: NSObject, ObservableObject, CLLocationManagerDelegate
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         print("[Location] Error: \(error.localizedDescription)")
+        // Fallback to Berlin if location is not available
+        if latitude == nil {
+            latitude = 52.5200
+            longitude = 13.4050
+            cityName = "Berlin"
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didChangeAuthorization status: CLAuthorizationStatus) {
+        if status == .denied || status == .restricted {
+            // Fallback to Berlin if permission denied
+            latitude = 52.5200
+            longitude = 13.4050
+            cityName = "Berlin"
+        }
     }
 }

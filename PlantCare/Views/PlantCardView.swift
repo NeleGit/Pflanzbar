@@ -12,7 +12,6 @@ import SwiftUI
 struct PlantCardView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var wishlistItems: [WishlistPlantItem]
-    @Query private var collectionItems: [CollectionPlantItem]
     @State private var showWishlistAddedConfirmation: Bool = false
     @State private var showWishlistRemovedConfirmation: Bool = false
     @State private var showCollectionConfirmation: Bool = false
@@ -21,6 +20,7 @@ struct PlantCardView: View {
     let scientificName: String
     let imageURL: String?
     let description: String
+    let cultivationText: String?
     let wikiURL: String?
     var minLux: Int?
     var maxLux: Int?
@@ -29,9 +29,31 @@ struct PlantCardView: View {
     var minHumidity: Int?
     var maxHumidity: Int?
     var maxSoilMoist: Int?
+    var confidence: Double?
+    var family: String?
+    var commonNames: [String]?
+    var minSoilEc: Int?
+    var maxSoilEc: Int?
+
+    // Section collapse states
+    @State private var showAboutSection: Bool = true
+    @State private var showCultivationSection: Bool = false
+    // Access shared storage
+    @EnvironmentObject var plantStorage: PlantStorageService
+
+    // Color based on confidence score
+    private var confidenceColor: Color {
+        guard let confidence = confidence else { return Color("HTWGreen") }
+        switch confidence {
+        case 0..<0.4: return .red
+        case 0.4..<0.7: return .orange
+        default: return Color("HTWGreen")
+        }
+    }
 
     var body: some View {
-        ScrollView {
+        VStack(spacing: 0) {
+            ScrollView {
             VStack(alignment: .leading, spacing: 20) {
                 // Action buttons at the top
                 HStack(spacing: 12) {
@@ -136,36 +158,124 @@ struct PlantCardView: View {
                     HStack(spacing: 4) {
                         Image(systemName: "checkmark.circle.fill")
                             .font(.system(size: 14))
-                            .foregroundColor(Color("HTWGreen"))
-                        Text("Erfolgreich erkannt")
-                            .font(.system(size: 14, weight: .medium))
-                            .foregroundColor(Color("HTWGreen"))
+                            .foregroundColor(confidenceColor)
+                        if let confidence = confidence {
+                            Text("\(Int(confidence * 100))% Übereinstimmung")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(confidenceColor)
+                        } else {
+                            Text("Erfolgreich erkannt")
+                                .font(.system(size: 14, weight: .medium))
+                                .foregroundColor(Color("HTWGreen"))
+                        }
                     }
                     .padding(.top, 2)
+
+                    // Family
+                    if let family = family, !family.isEmpty {
+                        HStack(spacing: 4) {
+                            Image(systemName: "leaf.circle")
+                                .font(.system(size: 12))
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
+                            Text("Familie: \(family)")
+                                .font(.system(size: 13))
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        }
+                    }
+
+                    // Alternative names
+                    if let names = commonNames, names.count > 1 {
+                        HStack(spacing: 4) {
+                            Image(systemName: "text.book.closed")
+                                .font(.system(size: 12))
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
+                            Text(names.joined(separator: ", "))
+                                .font(.system(size: 12))
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
+                                .lineLimit(2)
+                        }
+                    }
                 }
 
                 // Care values
                 if hasCareValues {
                     Divider()
-                    careValuesSection
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text("Pflege auf einen Blick")
+                            .font(.system(size: 18, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .padding(.bottom, 12)
+
+                        careValuesContent
+                    }
                 }
 
-                Divider()
-
-                // About section
+                // About section (collapsible, expanded by default)
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("About")
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
+                    Button {
+                        withAnimation { showAboutSection.toggle() }
+                    } label: {
+                        HStack {
+                            Text("About")
+                                .font(.system(size: 18, weight: .bold))
+                                .foregroundColor(Color("DarkGreen"))
+                            Spacer()
+                            Image(systemName: showAboutSection ? "chevron.up" : "chevron.down")
+                                .font(.system(size: 13, weight: .semibold))
+                                .foregroundColor(Color("DarkGreen").opacity(0.4))
+                        }
+                    }
 
-                    FormattedWikiText(text: description)
+                    if showAboutSection {
+                        FormattedWikiText(text: description)
+                    }
                 }
 
-                // Wikipedia link
-                wikiLink
+                // Cultivation section (collapsible, collapsed by default)
+                if let cultivation = cultivationText, !cultivation.isEmpty {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Button {
+                            withAnimation { showCultivationSection.toggle() }
+                        } label: {
+                            HStack {
+                                Text("Cultivation")
+                                    .font(.system(size: 18, weight: .bold))
+                                    .foregroundColor(Color("DarkGreen"))
+                                Spacer()
+                                Image(systemName: showCultivationSection ? "chevron.up" : "chevron.down")
+                                    .font(.system(size: 13, weight: .semibold))
+                                    .foregroundColor(Color("DarkGreen").opacity(0.4))
+                            }
+                        }
+
+                        if showCultivationSection {
+                            FormattedWikiText(text: cultivation)
+                        }
+                    }
+                }
             }
             .padding(24)
-            .padding(.bottom, 40)
+            .padding(.bottom, 20)
+            }
+
+            // Fixed Wikipedia link at the bottom
+            if let wikiURL = wikiURL, let url = URL(string: wikiURL) {
+                Link(destination: url) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "link")
+                        Text("Auf Wikipedia ansehen")
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color.white.opacity(0.8))
+                    .clipShape(Capsule())
+                }
+                .padding(.horizontal, 20)
+                .padding(.bottom, 16)
+                .padding(.top, 8)
+            }
         }
         .background(Color("Sand").ignoresSafeArea())
         .navigationTitle(plantName)
@@ -188,8 +298,8 @@ struct PlantCardView: View {
     }
 
     private var isInCollection: Bool {
-        collectionItems.contains { item in
-            item.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
+        plantStorage.plants.contains { plant in
+            plant.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
         }
     }
 
@@ -200,17 +310,31 @@ struct PlantCardView: View {
     }
 
     private func addToCollection() {
-        guard !isInCollection else { return }
+    guard !isInCollection else { return }
 
-        let collectionItem = CollectionPlantItem(
-            plantName: plantName,
-            scientificName: scientificName,
-            imageURL: imageURL
-        )
+    let plant = SavedPlantData(
+        name: plantName,
+        scientificName: scientificName,
+        nickname: nil,
+        room: "Sonstige",
+        potType: nil,
+        potDiameter: nil,
+        notes: nil,
+        imageURL: imageURL,
+        maxLux: maxLux,
+        maxSoilMoist: maxSoilMoist,
+        minTemp: minTemp,
+        maxTemp: maxTemp,
+        maxHumidity: maxHumidity,
+        petFriendly: nil,
+        lastWatered: nil,
+        wateringIntervalDays: nil,
+        addedAt: .now
+    )
 
-        modelContext.insert(collectionItem)
-        showCollectionConfirmation = true
-    }
+    plantStorage.addPlant(plant)
+    showCollectionConfirmation = true
+}
 
     private func toggleWishlist() {
         if let existingItem = wishlistItems.first(where: { item in
@@ -263,14 +387,8 @@ struct PlantCardView: View {
         }
     }
 
-    private var careValuesSection: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Text("Pflege auf einen Blick")
-                .font(.system(size: 18, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
-                .padding(.bottom, 12)
-
-            VStack(spacing: 0) {
+    private var careValuesContent: some View {
+        VStack(spacing: 0) {
                 // Difficulty
                 careRow(
                     iconName: "leaf.fill",
@@ -346,10 +464,24 @@ struct PlantCardView: View {
                         indicatorType: .bar
                     )
                 }
+
+                // Fertilizer need (soil EC)
+                if let minEc = minSoilEc, let maxEc = maxSoilEc, maxEc > 0 {
+                    Divider().padding(.leading, 60)
+                    careRow(
+                        iconName: "flask.fill",
+                        iconColor: .purple,
+                        iconBg: Color.purple.opacity(0.12),
+                        title: "Düngerbedarf",
+                        value: fertilizerLabel(maxEc: maxEc),
+                        valueColor: .purple,
+                        level: fertilizerLevel,
+                        indicatorType: .bar
+                    )
+                }
             }
             .padding(12)
             .glassBox()
-        }
     }
 
     // Indicator type for the care row
@@ -477,6 +609,27 @@ struct PlantCardView: View {
         }
     }
 
+    private var fertilizerLevel: Int {
+        guard let max = maxSoilEc else { return 2 }
+        switch max {
+        case 0..<500: return 1
+        case 500..<1000: return 2
+        case 1000..<1500: return 3
+        case 1500..<2000: return 4
+        default: return 5
+        }
+    }
+
+    private func fertilizerLabel(maxEc: Int) -> String {
+        switch maxEc {
+        case 0..<500: return "Wenig"
+        case 500..<1000: return "Gering"
+        case 1000..<1500: return "Mittel"
+        case 1500..<2000: return "Hoch"
+        default: return "Sehr hoch"
+        }
+    }
+
     @ViewBuilder
     private var wikiLink: some View {
         if let wikiURL = wikiURL, let url = URL(string: wikiURL) {
@@ -496,7 +649,7 @@ struct PlantCardView: View {
     }
 
     private var hasCareValues: Bool {
-        minLux != nil || minTemp != nil || minHumidity != nil || maxSoilMoist != nil
+        minLux != nil || minTemp != nil || minHumidity != nil || maxSoilMoist != nil || minSoilEc != nil
     }
 
     // Convert Lux values to human-readable light level
@@ -528,6 +681,7 @@ struct PlantCardView: View {
             scientificName: "Monstera deliciosa",
             imageURL: nil,
             description: "Die Monstera ist eine tropische Kletterpflanze.",
+            cultivationText: "Monstera prefers bright, indirect light and should be watered when the top inch of soil is dry.",
             wikiURL: "https://en.wikipedia.org/wiki/Monstera_deliciosa",
             minLux: 800,
             maxLux: 15000,

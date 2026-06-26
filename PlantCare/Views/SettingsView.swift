@@ -13,6 +13,8 @@ import EventKit
 
 // Settings screen: App preferences and user profile
 struct SettingsView: View {
+    // Storage access for debug reset
+    @EnvironmentObject var plantStorage: PlantStorageService
     // Toggle state for notifications
     @State private var notificationsEnabled: Bool = true
     // Default reminder time
@@ -30,7 +32,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Benachrichtigungen")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color("DarkGreen").opacity(0.5))
                         .textCase(.uppercase)
 
                     VStack(spacing: 0) {
@@ -44,15 +46,14 @@ struct SettingsView: View {
                                 .padding()
                         }
                     }
-                    .background(Color.white.opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .glassBox(cornerRadius: 14)
                 }
 
                 // Section 2: Permissions
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Berechtigungen")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color("DarkGreen").opacity(0.5))
                         .textCase(.uppercase)
 
                     VStack(spacing: 0) {
@@ -64,8 +65,7 @@ struct SettingsView: View {
                         Divider()
                         permissionRow(icon: "calendar", title: "Kalender", status: calendarStatus)
                     }
-                    .background(Color.white.opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .glassBox(cornerRadius: 14)
 
                     // Open settings button
                     Button {
@@ -81,7 +81,7 @@ struct SettingsView: View {
                         .foregroundColor(Color("HTWGreen"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color("HTWGreen").opacity(0.1))
+                        .background(Color("HTWGreen").opacity(0.08))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }
@@ -90,7 +90,7 @@ struct SettingsView: View {
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Über")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.gray)
+                        .foregroundColor(Color("DarkGreen").opacity(0.5))
                         .textCase(.uppercase)
 
                     VStack(spacing: 0) {
@@ -98,7 +98,7 @@ struct SettingsView: View {
                             Text("App")
                             Spacer()
                             Text("Pflanzbar")
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
                         }
                         .padding()
 
@@ -108,7 +108,7 @@ struct SettingsView: View {
                             Text("Team")
                             Spacer()
                             Text("HTW Berlin – IMI")
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
                         }
                         .padding()
 
@@ -118,12 +118,35 @@ struct SettingsView: View {
                             Text("Version")
                             Spacer()
                             Text("1.0.0")
-                                .foregroundColor(.gray)
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
                         }
                         .padding()
                     }
-                    .background(Color.white.opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 10))
+                    .glassBox(cornerRadius: 14)
+                }
+
+                // ⚠️ DEBUG ONLY – Remove this section before release!
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("🛠 Debug (Dev Only)")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(.red)
+
+                    Button {
+                        plantStorage.plants.removeAll()
+                        plantStorage.rooms = ["Wohnzimmer", "Schlafzimmer", "Küche", "Balkon"]
+                        plantStorage.clearAllData()
+                    } label: {
+                        HStack {
+                            Image(systemName: "trash")
+                            Text("Alle Daten löschen (JSON reset)")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.red)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
                 }
 
             }

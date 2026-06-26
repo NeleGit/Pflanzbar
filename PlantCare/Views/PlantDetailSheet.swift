@@ -1,0 +1,432 @@
+//
+//  PlantDetailSheet.swift
+//  PlantCare
+//
+//  Created by Omid Mohammad on 20.06.26.
+//
+
+import SwiftUI
+
+// Detail view for a saved plant – shows care schedule and plant profile
+struct PlantDetailSheet: View {
+    let plant: SavedPlantData
+    @EnvironmentObject var plantStorage: PlantStorageService
+    @Environment(\.dismiss) private var dismiss
+    @State private var isEditing: Bool = false
+
+    // Live plant data (updates immediately after save)
+    private var currentPlant: SavedPlantData {
+        plantStorage.plants.first(where: { $0.id == plant.id }) ?? plant
+    }
+
+    // Editable fields
+    @State private var editNickname: String = ""
+    @State private var editRoom: String = ""
+    @State private var editPotType: String = ""
+    @State private var editPotDiameter: String = ""
+    @State private var editNotes: String = ""
+    @State private var editPetFriendly: String = ""
+
+    var body: some View {
+        NavigationStack {
+            ZStack(alignment: .top) {
+                // Scrollable content
+                ScrollView(showsIndicators: false) {
+                    VStack(spacing: 0) {
+                        // Header: Image + Name + Room + Date
+                        headerSection
+
+                        // Tab-like section headers (static for now)
+                        tabBar
+                            .padding(.top, 12)
+
+                        // Content
+                        VStack(alignment: .leading, spacing: 24) {
+                            // "Heute" Section
+                            todaySection
+
+                            // "Pflanzen-Steckbrief" Section
+                            profileSection
+                        }
+                        .padding(.horizontal, 20)
+                        .padding(.top, 20)
+                        .padding(.bottom, 100)
+                    }
+                }
+                .background(Color("Sand").ignoresSafeArea())
+
+                // Fixed top bar with buttons
+                HStack {
+                    Button {
+                        dismiss()
+                    } label: {
+                        Image(systemName: "chevron.left")
+                            .font(.system(size: 16, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .frame(width: 36, height: 36)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+
+                    Spacer()
+
+                    // Edit/Save button
+                    Button {
+                        if isEditing {
+                            saveEdits()
+                        }
+                        withAnimation { isEditing.toggle() }
+                    } label: {
+                        Image(systemName: isEditing ? "checkmark" : "pencil")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .frame(width: 36, height: 36)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 54)
+            }
+            .navigationBarHidden(true)
+            .toolbar {
+                ToolbarItemGroup(placement: .keyboard) {
+                    Spacer()
+                    Button("Fertig") {
+                        UIApplication.shared.sendAction(#selector(UIResponder.resignFirstResponder), to: nil, from: nil, for: nil)
+                    }
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color("HTWGreen"))
+                }
+            }
+        }
+        .onAppear {
+            editNickname = plant.nickname ?? ""
+            editRoom = plant.room ?? ""
+            editPotType = plant.potType ?? ""
+            editPotDiameter = plant.potDiameter ?? ""
+            editNotes = plant.notes ?? ""
+            editPetFriendly = plant.petFriendly ?? ""
+        }
+    }
+
+    // MARK: - Header
+
+    private var headerSection: some View {
+        ZStack(alignment: .bottomLeading) {
+            // Plant image
+            if let imageURL = currentPlant.imageURL, let url = URL(string: imageURL) {
+                AsyncImage(url: url) { image in
+                    image
+                        .resizable()
+                        .scaledToFill()
+                        .frame(height: 280)
+                        .clipped()
+                } placeholder: {
+                    Color("HTWGreen").opacity(0.1)
+                        .frame(height: 280)
+                        .overlay(ProgressView())
+                }
+            } else {
+                Color("DarkGreen").opacity(0.3)
+                    .frame(height: 280)
+                    .overlay(
+                        Image(systemName: "leaf.fill")
+                            .font(.system(size: 50))
+                            .foregroundColor(.white.opacity(0.4))
+                    )
+            }
+
+            // Dark gradient overlay for text readability
+            LinearGradient(
+                colors: [.clear, .black.opacity(0.6)],
+                startPoint: .top,
+                endPoint: .bottom
+            )
+            .frame(height: 140)
+            .frame(maxHeight: .infinity, alignment: .bottom)
+
+            // Plant name and info (on glass background)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(currentPlant.displayName)
+                    .font(.system(size: 28, weight: .bold))
+                    .foregroundColor(.white)
+                    .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
+
+                Text("\(currentPlant.room ?? "Kein Raum") • gescannt am \(formattedDate)")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundColor(.white.opacity(0.9))
+                    .shadow(color: .black.opacity(0.5), radius: 4, x: 0, y: 2)
+            }
+            .padding(.horizontal, 20)
+            .padding(.bottom, 16)
+        }
+        .frame(height: 280)
+    }
+
+    // MARK: - Tab Bar
+
+    private var tabBar: some View {
+        HStack(spacing: 12) {
+            tabButton(icon: "leaf", title: "Übersicht", active: true)
+            tabButton(icon: "drop", title: "Pflege", active: false)
+            tabButton(icon: "chart.bar", title: "Verlauf", active: false)
+        }
+        .padding(.horizontal, 20)
+    }
+
+    private func tabButton(icon: String, title: String, active: Bool) -> some View {
+        HStack(spacing: 6) {
+            Image(systemName: icon)
+                .font(.system(size: 12))
+            Text(title)
+                .font(.system(size: 13, weight: .medium))
+        }
+        .foregroundColor(active ? Color("DarkGreen") : Color("DarkGreen").opacity(0.4))
+        .padding(.horizontal, 14)
+        .padding(.vertical, 8)
+        .background(active ? Color("DarkGreen").opacity(0.08) : Color.clear)
+        .clipShape(Capsule())
+    }
+
+    // MARK: - Heute Section
+
+    private var todaySection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Heute")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+
+            // Watering
+            careActionRow(
+                icon: "drop.fill",
+                iconColor: Color("HTWGreen"),
+                title: "Nächste Wässerung",
+                subtitle: "Morgen",
+                urgent: false
+            )
+
+            // Fertilizing
+            careActionRow(
+                icon: "leaf.fill",
+                iconColor: Color("DarkGreen").opacity(0.6),
+                title: "Nächstes Mal düngen",
+                subtitle: "In 5 Tagen",
+                urgent: false
+            )
+        }
+    }
+
+    private func careActionRow(icon: String, iconColor: Color, title: String, subtitle: String, urgent: Bool) -> some View {
+        HStack(spacing: 14) {
+            Image(systemName: icon)
+                .font(.system(size: 18))
+                .foregroundColor(iconColor)
+                .frame(width: 40, height: 40)
+                .background(iconColor.opacity(0.12))
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundColor(Color("DarkGreen"))
+                Text(subtitle)
+                    .font(.system(size: 13))
+                    .foregroundColor(urgent ? .red : Color("DarkGreen").opacity(0.5))
+            }
+
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .semibold))
+                .foregroundColor(Color("DarkGreen").opacity(0.3))
+        }
+        .padding(14)
+        .glassBox(cornerRadius: 12)
+    }
+
+    // MARK: - Pflanzen-Steckbrief
+
+    private var profileSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Pflanzen-Steckbrief")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+
+            VStack(spacing: 0) {
+                // Spitzname
+                if isEditing {
+                    editableRow(icon: "person", title: "Spitzname", text: $editNickname, placeholder: "z.B. Monsti")
+                } else {
+                    profileRow(icon: "person", title: "Spitzname", value: currentPlant.nickname ?? "Kein Spitzname")
+                }
+                Divider().padding(.leading, 44)
+
+                // Standort
+                if isEditing {
+                    editableMenuRow(icon: "location", title: "Standort", selection: $editRoom, options: plantStorage.rooms)
+                } else {
+                    profileRow(icon: "location", title: "Standort", value: currentPlant.room ?? "–")
+                }
+                Divider().padding(.leading, 44)
+
+                // Temperatur (read-only, from API)
+                if let minTemp = currentPlant.minTemp, let maxTemp = currentPlant.maxTemp {
+                    profileRow(icon: "thermometer.medium", title: "Temperatur", value: "\(minTemp) – \(maxTemp) °C")
+                    Divider().padding(.leading, 44)
+                }
+
+                // Feuchtigkeit (read-only, from API)
+                if let humidity = currentPlant.maxHumidity {
+                    profileRow(icon: "humidity", title: "Luftfeuchtigkeit", value: humidityLabel(humidity))
+                    Divider().padding(.leading, 44)
+                }
+
+                // Haustierfreundlich
+                if isEditing {
+                    editableMenuRow(icon: "pawprint", title: "Haustierfreundlich", selection: $editPetFriendly, options: ["Ungiftig", "Giftig", "Unbekannt"])
+                } else {
+                    profileRow(icon: "pawprint", title: "Haustierfreundlich", value: currentPlant.petFriendly ?? "Unbekannt")
+                }
+                Divider().padding(.leading, 44)
+
+                // Topf
+                if isEditing {
+                    editableRow(icon: "circle.dashed", title: "Topf", text: $editPotType, placeholder: "z.B. Keramiktopf")
+                    Divider().padding(.leading, 44)
+                    editableRow(icon: "arrow.left.and.right", title: "Durchmesser", text: $editPotDiameter, placeholder: "cm")
+                } else {
+                    let potText: String = {
+                        if let potType = currentPlant.potType, !potType.isEmpty {
+                            let diameter = currentPlant.potDiameter ?? ""
+                            return diameter.isEmpty ? potType : "\(potType), Ø \(diameter) cm"
+                        }
+                        return "Unbekannt"
+                    }()
+                    profileRow(icon: "circle.dashed", title: "Topf", value: potText)
+                }
+                Divider().padding(.leading, 44)
+
+                // Notizen
+                if isEditing {
+                    editableRow(icon: "note.text", title: "Notizen", text: $editNotes, placeholder: "Eigene Notizen...")
+                } else {
+                    profileRow(icon: "note.text", title: "Notizen", value: currentPlant.notes ?? "Keine")
+                }
+            }
+            .padding(4)
+            .glassBox(cornerRadius: 12)
+        }
+    }
+
+    private func profileRow(icon: String, title: String, value: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundColor(Color("HTWGreen"))
+                .frame(width: 30)
+
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(Color("DarkGreen"))
+
+            Spacer()
+
+            Text(value)
+                .font(.system(size: 14))
+                .foregroundColor(Color("DarkGreen").opacity(0.6))
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+    }
+
+    // Editable text field row (inline edit)
+    private func editableRow(icon: String, title: String, text: Binding<String>, placeholder: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundColor(Color("HTWGreen"))
+                .frame(width: 30)
+
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(Color("DarkGreen"))
+
+            Spacer()
+
+            TextField(placeholder, text: text)
+                .font(.system(size: 14))
+                .foregroundColor(Color("DarkGreen"))
+                .multilineTextAlignment(.trailing)
+                .frame(maxWidth: 150)
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+    }
+
+    // Editable dropdown row (inline edit)
+    private func editableMenuRow(icon: String, title: String, selection: Binding<String>, options: [String]) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundColor(Color("HTWGreen"))
+                .frame(width: 30)
+
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(Color("DarkGreen"))
+
+            Spacer()
+
+            Menu {
+                ForEach(options, id: \.self) { option in
+                    Button(option) {
+                        selection.wrappedValue = option
+                    }
+                }
+            } label: {
+                HStack(spacing: 4) {
+                    Text(selection.wrappedValue.isEmpty ? "Auswählen" : selection.wrappedValue)
+                        .font(.system(size: 14))
+                        .foregroundColor(Color("HTWGreen"))
+                    Image(systemName: "chevron.down")
+                        .font(.system(size: 10))
+                        .foregroundColor(Color("HTWGreen"))
+                }
+            }
+        }
+        .padding(.vertical, 10)
+        .padding(.horizontal, 10)
+    }
+
+    // MARK: - Helpers
+
+    private var formattedDate: String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd.MM.yy"
+        return formatter.string(from: currentPlant.addedAt)
+    }
+
+    private func humidityLabel(_ value: Int) -> String {
+        switch value {
+        case 0..<40: return "Trocken"
+        case 40..<60: return "Mittel"
+        case 60..<80: return "Mittel – Hoch"
+        default: return "Hoch"
+        }
+    }
+
+    // MARK: - Save Edits
+
+    private func saveEdits() {
+        var updatedPlant = plant
+        updatedPlant.nickname = editNickname.isEmpty ? nil : editNickname
+        updatedPlant.room = editRoom.isEmpty ? nil : editRoom
+        updatedPlant.potType = editPotType.isEmpty ? nil : editPotType
+        updatedPlant.potDiameter = editPotDiameter.isEmpty ? nil : editPotDiameter
+        updatedPlant.notes = editNotes.isEmpty ? nil : editNotes
+        updatedPlant.petFriendly = editPetFriendly.isEmpty ? nil : editPetFriendly
+        plantStorage.updatePlant(updatedPlant)
+    }
+}

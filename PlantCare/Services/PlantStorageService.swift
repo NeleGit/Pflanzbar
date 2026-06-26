@@ -1,0 +1,141 @@
+//
+//  PlantStorageService.swift
+//  PlantCare
+//
+//  Created by Omid Mohammad on 19.06.26.
+//
+
+import Foundation
+import Combine
+import SwiftUI
+
+// Service that reads and writes plant collection as JSON
+class PlantStorageService: ObservableObject {
+    @Published var plants: [SavedPlantData] = []
+    @Published var rooms: [String] = ["Wohnzimmer", "Schlafzimmer", "Küche", "Balkon"]
+
+    private let plantsFileName = "plants.json"
+    private let roomsFileName = "rooms.json"
+
+    init() {
+        loadPlants()
+        loadRooms()
+    }
+
+    // MARK: - Plants
+
+    func addPlant(_ plant: SavedPlantData) {
+        plants.append(plant)
+        savePlants()
+    }
+
+    func removePlant(id: UUID) {
+        plants.removeAll { $0.id == id }
+        savePlants()
+    }
+
+    func updatePlant(_ plant: SavedPlantData) {
+        if let index = plants.firstIndex(where: { $0.id == plant.id }) {
+            plants[index] = plant
+            savePlants()
+        }
+    }
+
+    // MARK: - Rooms
+
+    func addRoom(_ room: String) {
+        guard !rooms.contains(room) else { return }
+        rooms.append(room)
+        saveRooms()
+    }
+
+    func removeRoom(_ room: String) {
+        rooms.removeAll { $0 == room }
+        saveRooms()
+    }
+
+    // ⚠️ DEBUG ONLY – Remove before release!
+    func clearAllData() {
+        plants = []
+        rooms = ["Wohnzimmer", "Schlafzimmer", "Küche", "Balkon"]
+        savePlants()
+        saveRooms()
+    }
+
+    func moveRooms(from source: IndexSet, to destination: Int) {
+        rooms.move(fromOffsets: source, toOffset: destination)
+        saveRooms()
+    }
+
+    func movePlants(in room: String, from source: IndexSet, to destination: Int) {
+        // Get indices of plants in this room within the main array
+        let roomPlantIndices = plants.enumerated()
+            .filter { ($0.element.room ?? "Sonstige") == room }
+            .map { $0.offset }
+
+        // Convert local offsets to global indices
+        var reorderedIndices = roomPlantIndices
+        let sourceIndices = source.map { roomPlantIndices[$0] }
+        reorderedIndices.removeAll { sourceIndices.contains($0) }
+
+        let adjustedDestination = min(destination, reorderedIndices.count)
+        for (i, idx) in sourceIndices.enumerated() {
+            reorderedIndices.insert(idx, at: adjustedDestination + i)
+        }
+
+        // Rebuild the plants array with new order for this room
+        var newPlants: [SavedPlantData] = []
+        var roomPlants = reorderedIndices.map { plants[$0] }
+        for plant in plants {
+            if (plant.room ?? "Sonstige") == room {
+                if !roomPlants.isEmpty {
+                    newPlants.append(roomPlants.removeFirst())
+                }
+            } else {
+                newPlants.append(plant)
+            }
+        }
+        plants = newPlants
+        savePlants()
+    }
+
+    // MARK: - JSON Persistence
+
+    private func savePlants() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(plants) else { return }
+        let url = getFileURL(plantsFileName)
+        try? data.write(to: url)
+    }
+
+    private func loadPlants() {
+        let url = getFileURL(plantsFileName)
+        guard let data = try? Data(contentsOf: url) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        plants = (try? decoder.decode([SavedPlantData].self, from: data)) ?? []
+    }
+
+    private func saveRooms() {
+        guard let data = try? JSONEncoder().encode(rooms) else { return }
+        let url = getFileURL(roomsFileName)
+        try? data.write(to: url)
+    }
+
+    private func loadRooms() {
+        let url = getFileURL(roomsFileName)
+        guard let data = try? Data(contentsOf: url) else { return }
+        let decoded = (try? JSONDecoder().decode([String].self, from: data)) ?? []
+        if !decoded.isEmpty {
+            rooms = decoded
+        }
+        // Keep default rooms if file was empty
+    }
+
+    // Get file URL in Documents directory
+    private func getFileURL(_ fileName: String) -> URL {
+        let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return documentsPath.appendingPathComponent(fileName)
+    }
+}

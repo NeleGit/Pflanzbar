@@ -14,6 +14,7 @@ struct PlantModel: Identifiable {
     // From PlantNet (identification)
     var scientificName: String
     var commonName: String
+    var commonNames: [String]
     var family: String
     var confidence: Double
     var imageURL: String?
@@ -27,6 +28,8 @@ struct PlantModel: Identifiable {
     var maxHumidity: Int?
     var minSoilMoist: Int?
     var maxSoilMoist: Int?
+    var minSoilEc: Int?
+    var maxSoilEc: Int?
     var plantbookImageURL: String?
 
     // From Wikipedia (care text)
