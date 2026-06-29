@@ -5,10 +5,17 @@
 //  Created by Omid Mohammad on 22.05.26.
 //
 
+import SwiftData
 import SwiftUI
 
 // Plant info card as a navigable view (with back button)
 struct PlantCardView: View {
+    @Environment(\.modelContext) private var modelContext
+    @Query private var wishlistItems: [WishlistPlantItem]
+    @State private var showWishlistAddedConfirmation: Bool = false
+    @State private var showWishlistRemovedConfirmation: Bool = false
+    @State private var showCollectionConfirmation: Bool = false
+
     let plantName: String
     let scientificName: String
     let imageURL: String?
@@ -28,10 +35,7 @@ struct PlantCardView: View {
     var minSoilEc: Int?
     var maxSoilEc: Int?
 
-    // Show add plant form
-    @State private var showAddPlant: Bool = false
     // Section collapse states
-    @State private var showCareSection: Bool = false
     @State private var showAboutSection: Bool = true
     @State private var showCultivationSection: Bool = false
     // Access shared storage
@@ -49,16 +53,51 @@ struct PlantCardView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            // Scrollable content in the middle
             ScrollView {
-                VStack(alignment: .leading, spacing: 20) {
-                    // Plant image (full width, fade at bottom)
-                    ZStack(alignment: .bottom) {
-                        if let imageURL = imageURL, let url = URL(string: imageURL) {
-                            AsyncImage(url: url) { image in
-                                image
-                                    .resizable()
-                                    .scaledToFill()
+            VStack(alignment: .leading, spacing: 20) {
+                // Action buttons at the top
+                HStack(spacing: 12) {
+                    // Add to collection button
+                    Button {
+                        addToCollection()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: isInCollection ? "checkmark" : "plus")
+                            Text("Zur Sammlung")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .glassEffect(.regular.tint(Color("HTWGreen").opacity(0.3)), in: .capsule)
+                    }
+                    .disabled(isInCollection)
+
+                    // Wishlist button
+                    Button {
+                        toggleWishlist()
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: isOnWishlist ? "heart.fill" : "heart")
+                            Text(isOnWishlist ? "Von Wunschliste" : "Auf Wunschliste")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .glassEffect(.regular.tint(Color("HTWGreen").opacity(0.3)), in: .capsule)
+                    }
+
+                    Spacer()
+                }
+
+                // Plant image (full width, fade at bottom)
+                ZStack(alignment: .bottom) {
+                    if let imageURL = imageURL, let url = URL(string: imageURL) {
+                        AsyncImage(url: url) { image in
+                            image
+                                .resizable()
+                                .scaledToFill()
                                 .frame(maxWidth: .infinity, maxHeight: 280)
                                 .clipped()
                                 .mask(
@@ -241,49 +280,81 @@ struct PlantCardView: View {
         .background(Color("Sand").ignoresSafeArea())
         .navigationTitle(plantName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    // TODO: Add to wishlist
-                } label: {
-                    Image(systemName: "bookmark")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .padding(7)
-                        .background(Color.white.opacity(0.8))
-                        .clipShape(Circle())
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showAddPlant = true
-                } label: {
-                    HStack(spacing: 4) {
-                        Image(systemName: "plus")
-                        Text("Sammlung")
-                    }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 7)
-                    .background(Color.white.opacity(0.8))
-                    .clipShape(Capsule())
-                }
-            }
+        .alert("Gespeichert", isPresented: $showWishlistAddedConfirmation) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Die Pflanze wurde deiner Wunschliste hinzugefügt.")
         }
-        .navigationDestination(isPresented: $showAddPlant) {
-            AddPlantView(
-                plantName: plantName,
-                scientificName: scientificName,
-                imageURL: imageURL,
-                maxLux: maxLux,
-                maxSoilMoist: maxSoilMoist,
-                minTemp: minTemp,
-                maxTemp: maxTemp,
-                maxHumidity: maxHumidity,
-                storage: plantStorage
-            )
+        .alert("Entfernt", isPresented: $showWishlistRemovedConfirmation) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Die Pflanze wurde aus deiner Wunschliste entfernt.")
         }
+        .alert("Hinzugefügt", isPresented: $showCollectionConfirmation) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text("Die Pflanze wurde deiner Sammlung hinzugefügt.")
+        }
+    }
+
+    private var isInCollection: Bool {
+        plantStorage.plants.contains { plant in
+            plant.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
+        }
+    }
+
+    private var isOnWishlist: Bool {
+        wishlistItems.contains { item in
+            item.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
+        }
+    }
+
+    private func addToCollection() {
+    guard !isInCollection else { return }
+
+    let plant = SavedPlantData(
+        name: plantName,
+        scientificName: scientificName,
+        nickname: nil,
+        room: "Sonstige",
+        potType: nil,
+        potDiameter: nil,
+        notes: nil,
+        imageURL: imageURL,
+        maxLux: maxLux,
+        maxSoilMoist: maxSoilMoist,
+        minTemp: minTemp,
+        maxTemp: maxTemp,
+        maxHumidity: maxHumidity,
+        petFriendly: nil,
+        lastWatered: nil,
+        wateringIntervalDays: nil,
+        addedAt: .now
+    )
+
+    plantStorage.addPlant(plant)
+    showCollectionConfirmation = true
+}
+
+    private func toggleWishlist() {
+        if let existingItem = wishlistItems.first(where: { item in
+            item.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
+        }) {
+            modelContext.delete(existingItem)
+            showWishlistRemovedConfirmation = true
+            return
+        }
+
+        let wishlistItem = WishlistPlantItem(
+            plantName: plantName,
+            scientificName: scientificName,
+            imageURL: imageURL,
+            plantDescription: description,
+            wikiURL: wikiURL
+        )
+
+        modelContext.insert(wishlistItem)
+        showWishlistAddedConfirmation = true
     }
 
     // MARK: - Subviews
@@ -621,4 +692,5 @@ struct PlantCardView: View {
             maxSoilMoist: 45
         )
     }
+    .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self], inMemory: true)
 }

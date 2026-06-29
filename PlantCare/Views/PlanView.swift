@@ -5,10 +5,12 @@
 //  Created by Omid Mohammad on 11.05.26.
 //
 
+import SwiftData
 import SwiftUI
 
 // Collection screen: Shows saved plants grouped by room
 struct PlanView: View {
+    var onScanRequested: () -> Void = { }
     @EnvironmentObject var plantStorage: PlantStorageService
 
     // Add room alert

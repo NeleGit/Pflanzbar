@@ -5,6 +5,7 @@
 //  Created by Omid Mohammad on 21.04.26.
 //
 
+import SwiftData
 import SwiftUI
 
 // App Delegate for handling Quick Actions (home screen long press)
@@ -83,5 +84,6 @@ struct PlantCareApp: App {
                     .environmentObject(plantStorage)
             }
         }
+        .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self])
     }
 }
