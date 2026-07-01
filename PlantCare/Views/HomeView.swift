@@ -6,10 +6,12 @@
 //
 
 import SwiftUI
+import TipKit
 
 // Home screen: Overview and quick actions
 struct HomeView: View {
     @EnvironmentObject var plantStorage: PlantStorageService
+    private let homeTip = HomeTip()
 
     // Dynamic care tasks from saved plants
     private var duePlants: [SavedPlantData] {
@@ -63,6 +65,9 @@ struct HomeView: View {
         .background(BackgroundView())
         .task {
             await loadWeather()
+        }
+        .onDisappear {
+            HomeTip.hasBeenSeen = true
         }
     }
 
@@ -135,6 +140,7 @@ struct HomeView: View {
         }
         .padding(20)
         .glassBox(cornerRadius: 14)
+        .popoverTip(homeTip)
         .padding(.top, 8)
     }
 

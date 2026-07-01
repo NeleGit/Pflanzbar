@@ -7,11 +7,13 @@
 
 import SwiftData
 import SwiftUI
+import TipKit
 
 // Collection screen: Shows saved plants grouped by room
 struct PlanView: View {
     var onScanRequested: () -> Void = { }
     @EnvironmentObject var plantStorage: PlantStorageService
+    private let collectionTip = CollectionTip()
 
     // Add room alert
     @State private var showAddRoom: Bool = false
@@ -50,6 +52,7 @@ struct PlanView: View {
             VStack(spacing: 0) {
                 // Header – always visible
                 headerSection
+                    .popoverTip(collectionTip)
                     .padding(.horizontal, 20)
                     .padding(.top, 20)
                     .padding(.bottom, 12)
