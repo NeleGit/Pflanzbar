@@ -41,6 +41,22 @@ class PlantStorageService: ObservableObject {
         }
     }
 
+    // Mark a plant as watered (sets lastWatered to now)
+    func waterPlant(id: UUID) {
+        if let index = plants.firstIndex(where: { $0.id == id }) {
+            plants[index].lastWatered = Date()
+            savePlants()
+        }
+    }
+
+    // Mark a plant as dusted (sets lastDusted to now)
+    func dustPlant(id: UUID) {
+        if let index = plants.firstIndex(where: { $0.id == id }) {
+            plants[index].lastDusted = Date()
+            savePlants()
+        }
+    }
+
     // MARK: - Rooms
 
     func addRoom(_ room: String) {

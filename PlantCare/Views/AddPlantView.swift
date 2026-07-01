@@ -367,11 +367,6 @@ struct AddPlantView: View {
     // MARK: - Save
 
     private func savePlant() {
-        // Validate room selection
-        guard !selectedRoom.isEmpty else {
-            showRoomError = true
-            return
-        }
         showRoomError = false
 
         let plant = SavedPlantData(
@@ -388,6 +383,8 @@ struct AddPlantView: View {
             minTemp: minTemp,
             maxTemp: maxTemp,
             maxHumidity: maxHumidity,
+            lastWatered: Date(),
+            wateringIntervalDays: nil,
             addedAt: Date()
         )
 

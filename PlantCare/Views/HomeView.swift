@@ -9,11 +9,16 @@ import SwiftUI
 
 // Home screen: Overview and quick actions
 struct HomeView: View {
-    private let careTasks = [
-        HomeCareTask(icon: "drop.fill", title: "Monstera gießen", subtitle: "Wohnzimmer", color: Color("HTWBlue")),
-        HomeCareTask(icon: "sun.max.fill", title: "Ficus ans Fenster", subtitle: "Schlafzimmer", color: Color("HTWOrange")),
-        HomeCareTask(icon: "leaf.fill", title: "Aloe prüfen", subtitle: "Küche", color: Color("HTWGreen"))
-    ]
+    @EnvironmentObject var plantStorage: PlantStorageService
+
+    // Dynamic care tasks from saved plants
+    private var duePlants: [SavedPlantData] {
+        plantStorage.plants.filter { $0.isWateringDue }
+    }
+
+    private var totalPlants: Int {
+        plantStorage.plants.count
+    }
 
     // Weather state
     @State private var weather: WeatherData?
@@ -23,6 +28,14 @@ struct HomeView: View {
     private let weatherService = WeatherService()
 
     // Greeting based on time of day
+    // Plants due soon (next 3 days, but not overdue/today)
+    private var upcomingPlants: [SavedPlantData] {
+        plantStorage.plants.filter {
+            guard let days = $0.daysUntilWatering else { return false }
+            return days > 0 && days <= 3
+        }
+    }
+
     private var greetingText: String {
         let hour = Calendar.current.component(.hour, from: Date())
         switch hour {
@@ -65,7 +78,8 @@ struct HomeView: View {
             }
             Spacer()
             Button {
-                // TODO: Open notifications.
+                // Navigate to settings (notifications)
+                NotificationCenter.default.post(name: .switchToTab, object: 4)
             } label: {
                 Image(systemName: "bell.fill")
                     .font(.system(size: 17, weight: .semibold))
@@ -82,10 +96,22 @@ struct HomeView: View {
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .top, spacing: 16) {
                 VStack(alignment: .leading, spacing: 8) {
-                    Text("Heute brauchen 3 Pflanzen deine Pflege.")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .fixedSize(horizontal: false, vertical: true)
+                    if duePlants.isEmpty && totalPlants > 0 {
+                        Text("Alles erledigt! Dein Dschungel ist versorgt. 🌿")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else if totalPlants == 0 {
+                        Text("Scanne deine erste Pflanze und starte deine Sammlung!")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        Text("Heute \(duePlants.count == 1 ? "braucht 1 Pflanze" : "brauchen \(duePlants.count) Pflanzen") deine Pflege.")
+                            .font(.system(size: 24, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                     Text("Starte mit den wichtigsten Aufgaben und halte deinen kleinen Dschungel gesund.")
                         .font(.system(size: 14, weight: .medium))
                         .foregroundColor(Color("DarkGreen").opacity(0.66))
@@ -102,9 +128,9 @@ struct HomeView: View {
                 .frame(width: 74, height: 74)
             }
             HStack(spacing: 10) {
-                HomeMetric(value: "3", label: "offen")
-                HomeMetric(value: "7", label: "Pflanzen")
-                HomeMetric(value: "82%", label: "gesund")
+                HomeMetric(value: "\(duePlants.count)", label: "fällig")
+                HomeMetric(value: "\(totalPlants)", label: "Pflanzen")
+                HomeMetric(value: totalPlants > 0 ? "\(Int((1.0 - Double(duePlants.count) / Double(totalPlants)) * 100))%" : "–", label: "gesund")
             }
         }
         .padding(20)
@@ -114,8 +140,58 @@ struct HomeView: View {
 
     private var quickActions: some View {
         HStack(spacing: 12) {
-            HomeActionButton(icon: "camera.fill", title: "Scan", subtitle: "Pflanze erkennen", tint: Color("HTWGreen"))
-            HomeActionButton(icon: "plus", title: "Neu", subtitle: "Pflanze hinzufügen", tint: Color("HTWOrange"))
+            // Scan button
+            Button {
+                NotificationCenter.default.post(name: .switchToTab, object: 2)
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: "camera.fill")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Color("HTWGreen"))
+                        .frame(width: 38, height: 38)
+                        .background(Color("HTWGreen").opacity(0.16))
+                        .clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Scan")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                        Text("Pflanze erkennen")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .glassBox(cornerRadius: 14)
+            }
+
+            // Add plant button
+            Button {
+                NotificationCenter.default.post(name: .switchToTab, object: 2)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
+                    NotificationCenter.default.post(name: .openManualSearch, object: nil)
+                }
+            } label: {
+                VStack(alignment: .leading, spacing: 10) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 18, weight: .bold))
+                        .foregroundColor(Color("HTWOrange"))
+                        .frame(width: 38, height: 38)
+                        .background(Color("HTWOrange").opacity(0.16))
+                        .clipShape(Circle())
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Neu")
+                            .font(.system(size: 17, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                        Text("Pflanze hinzufügen")
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(16)
+                .glassBox(cornerRadius: 14)
+            }
         }
     }
 
@@ -197,32 +273,105 @@ struct HomeView: View {
 
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: 14) {
+            // "Heute fällig" header
             HStack {
-                Text("Heute")
+                Text("Heute fällig")
                     .font(.system(size: 22, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
                 Spacer()
-                Button("Plan öffnen") {
-                    // TODO: Switch to plan tab after tab routing is shared.
+                Button("Sammlung öffnen") {
+                    NotificationCenter.default.post(name: .switchToTab, object: 3)
                 }
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(Color("HTWGreen"))
             }
-            VStack(spacing: 10) {
-                ForEach(careTasks) { task in
-                    HomeTaskRow(task: task)
+
+            if duePlants.isEmpty {
+                HStack(spacing: 12) {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 24))
+                        .foregroundColor(Color("HTWGreen"))
+                    Text("Keine Aufgaben fällig – gut gemacht!")
+                        .font(.system(size: 15))
+                        .foregroundColor(Color("DarkGreen").opacity(0.6))
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .glassBox(cornerRadius: 14)
+            } else {
+                VStack(spacing: 10) {
+                    ForEach(duePlants) { plant in
+                        plantTaskRow(plant: plant, urgent: true)
+                    }
+                }
+            }
+
+            // "Demnächst" section
+            if !upcomingPlants.isEmpty {
+                Text("Demnächst")
+                    .font(.system(size: 18, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .padding(.top, 8)
+
+                VStack(spacing: 10) {
+                    ForEach(upcomingPlants) { plant in
+                        plantTaskRow(plant: plant, urgent: false)
+                    }
                 }
             }
         }
     }
-}
 
-private struct HomeCareTask: Identifiable {
-    let id = UUID()
-    let icon: String
-    let title: String
-    let subtitle: String
-    let color: Color
+    private func plantTaskRow(plant: SavedPlantData, urgent: Bool) -> some View {
+        HStack(spacing: 14) {
+            // Plant image
+            if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
+                AsyncImage(url: url) { image in
+                    image
+                        .resizable()
+                        .scaledToFill()
+                        .frame(width: 42, height: 42)
+                        .clipShape(Circle())
+                } placeholder: {
+                    Circle()
+                        .fill(Color("HTWGreen").opacity(0.1))
+                        .frame(width: 42, height: 42)
+                }
+            } else {
+                Image(systemName: "leaf.fill")
+                    .font(.system(size: 17))
+                    .foregroundColor(Color("HTWGreen"))
+                    .frame(width: 42, height: 42)
+                    .background(Color("HTWGreen").opacity(0.16))
+                    .clipShape(Circle())
+            }
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(plant.displayName)
+                    .font(.system(size: 16, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+                Text(plant.wateringStatusLabel)
+                    .font(.system(size: 13, weight: .medium))
+                    .foregroundColor(urgent ? .red : Color("HTWGreen"))
+            }
+
+            Spacer()
+
+            Button {
+                plantStorage.waterPlant(id: plant.id)
+            } label: {
+                Text("Gießen")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(urgent ? .white : Color("DarkGreen"))
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 8)
+                    .background(urgent ? Color("HTWGreen") : Color("HTWGreen").opacity(0.12))
+                    .clipShape(Capsule())
+            }
+        }
+        .padding(14)
+        .glassBox(cornerRadius: 14)
+    }
 }
 
 private struct HomeMetric: View {
@@ -246,78 +395,7 @@ private struct HomeMetric: View {
     }
 }
 
-private struct HomeActionButton: View {
-    let icon: String
-    let title: String
-    let subtitle: String
-    let tint: Color
-
-    var body: some View {
-        Button {
-            // TODO: Connect quick action.
-        } label: {
-            VStack(alignment: .leading, spacing: 10) {
-                Image(systemName: icon)
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(tint)
-                    .frame(width: 38, height: 38)
-                    .background(tint.opacity(0.16))
-                    .clipShape(Circle())
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(title)
-                        .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-                    Text(subtitle)
-                        .font(.system(size: 12, weight: .medium))
-                        .foregroundColor(Color("DarkGreen").opacity(0.62))
-                        .lineLimit(2)
-                        .minimumScaleFactor(0.82)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(16)
-            .glassBox(cornerRadius: 14)
-        }
-    }
-}
-
-private struct HomeTaskRow: View {
-    let task: HomeCareTask
-
-    var body: some View {
-        HStack(spacing: 14) {
-            Image(systemName: task.icon)
-                .font(.system(size: 17, weight: .bold))
-                .foregroundColor(task.color)
-                .frame(width: 42, height: 42)
-                .background(task.color.opacity(0.16))
-                .clipShape(Circle())
-            VStack(alignment: .leading, spacing: 3) {
-                Text(task.title)
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-                Text(task.subtitle)
-                    .font(.system(size: 13, weight: .medium))
-                    .foregroundColor(Color("DarkGreen").opacity(0.58))
-            }
-            Spacer()
-            Button {
-                // TODO: Mark task as done once persistence exists.
-            } label: {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(.white)
-                    .frame(width: 34, height: 34)
-                    .background(Color("DarkGreen"))
-                    .clipShape(Circle())
-            }
-            .accessibilityLabel("\(task.title) erledigen")
-        }
-        .padding(14)
-        .glassBox(cornerRadius: 14)
-    }
-}
-
 #Preview {
     HomeView()
+        .environmentObject(PlantStorageService())
 }

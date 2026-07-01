@@ -200,10 +200,10 @@ struct PlantDetailSheet: View {
             // Watering
             careActionRow(
                 icon: "drop.fill",
-                iconColor: Color("HTWGreen"),
+                iconColor: currentPlant.isWateringDue ? .red : Color("HTWGreen"),
                 title: "Nächste Wässerung",
-                subtitle: "Morgen",
-                urgent: false
+                subtitle: currentPlant.wateringStatusLabel,
+                urgent: currentPlant.isWateringDue
             )
 
             // Fertilizing
@@ -211,9 +211,47 @@ struct PlantDetailSheet: View {
                 icon: "leaf.fill",
                 iconColor: Color("DarkGreen").opacity(0.6),
                 title: "Nächstes Mal düngen",
-                subtitle: "In 5 Tagen",
+                subtitle: "–",
                 urgent: false
             )
+
+            // Dusting
+            careActionRow(
+                icon: "sparkles",
+                iconColor: Color("DarkGreen").opacity(0.6),
+                title: "Blatt abstauben",
+                subtitle: currentPlant.lastDusted != nil ? "Zuletzt: \(formattedDate(currentPlant.lastDusted!))" : "Noch nie",
+                urgent: false
+            )
+
+            // Action buttons
+            HStack(spacing: 10) {
+                // Water now button
+                Button {
+                    plantStorage.waterPlant(id: plant.id)
+                } label: {
+                    Label("Gießen", systemImage: "drop.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color("HTWGreen"))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+
+                // Dust now button
+                Button {
+                    plantStorage.dustPlant(id: plant.id)
+                } label: {
+                    Label("Abstauben", systemImage: "sparkles")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color("DarkGreen").opacity(0.08))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+            }
         }
     }
 
@@ -406,6 +444,12 @@ struct PlantDetailSheet: View {
         let formatter = DateFormatter()
         formatter.dateFormat = "dd.MM.yy"
         return formatter.string(from: currentPlant.addedAt)
+    }
+
+    private func formattedDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd.MM.yy"
+        return formatter.string(from: date)
     }
 
     private func humidityLabel(_ value: Int) -> String {
