@@ -120,7 +120,7 @@ struct JungleView: View {
                     .foregroundColor(Color("DarkGreen"))
             }
             .padding(22)
-            .background(Color.white.opacity(0.92))
+            .background(.ultraThinMaterial)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
             .shadow(color: Color("DarkGreen").opacity(0.16), radius: 18, x: 0, y: 10)
         }
@@ -155,7 +155,7 @@ struct JungleView: View {
                     .font(.system(size: 22, weight: .semibold))
                     .foregroundColor(Color("DarkGreen"))
                     .frame(width: 50, height: 50)
-                    .background(Color.white.opacity(0.72))
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
                     .shadow(color: Color("DarkGreen").opacity(0.08), radius: 10, x: 0, y: 6)
             }
@@ -436,7 +436,7 @@ struct JungleView: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
                         .frame(width: 34, height: 34)
-                        .background(Color.white.opacity(0.72))
+                        .background(.ultraThinMaterial)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -721,7 +721,7 @@ struct JungleView: View {
                         .font(.system(size: 14, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
                         .frame(width: 34, height: 34)
-                        .background(Color.white.opacity(0.78))
+                        .background(.ultraThinMaterial)
                         .clipShape(Circle())
                 }
                 .buttonStyle(.plain)
@@ -786,7 +786,7 @@ struct JungleView: View {
                         .foregroundColor(topic == "Alle Themen" ? .white : Color("DarkGreen").opacity(0.72))
                         .padding(.horizontal, 14)
                         .padding(.vertical, 9)
-                        .background(topic == "Alle Themen" ? Color("HTWGreen") : Color.white.opacity(0.72))
+                        .background(topic == "Alle Themen" ? Color("HTWGreen") : Color("DarkGreen").opacity(0.08))
                         .clipShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -813,7 +813,7 @@ struct JungleView: View {
             .foregroundColor(Color("DarkGreen").opacity(0.72))
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
-            .background(Color.white.opacity(0.72))
+            .background(.ultraThinMaterial)
             .clipShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -1336,7 +1336,7 @@ private struct DiscoverPlantCard: View {
                 .overlay(alignment: .topTrailing) {
                     Button(action: onToggleWishlist) {
                         Circle()
-                            .fill(Color.white.opacity(0.9))
+                            .fill(.ultraThinMaterial)
                             .frame(width: 32, height: 32)
                             .overlay {
                                 Image(systemName: isOnWishlist ? "heart.fill" : "heart")
@@ -1373,10 +1373,10 @@ private struct DiscoverPlantCard: View {
             .font(.system(size: 10, weight: .medium))
             .padding(10)
             .frame(maxWidth: .infinity, minHeight: 94, alignment: .topLeading)
-            .background(Color.white.opacity(0.88))
+            .background(.ultraThinMaterial)
         }
         .frame(width: cardWidth)
-        .background(Color.white.opacity(0.78))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 8, x: 0, y: 5)
         .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
@@ -1463,7 +1463,7 @@ private struct MythTipCard: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.9))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8)
@@ -1545,7 +1545,7 @@ private struct FeaturedTipCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(maxWidth: .infinity, minHeight: 178)
-        .background(Color.white.opacity(0.88))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 12, x: 0, y: 6)
     }
@@ -1607,7 +1607,7 @@ private struct TipListCard: View {
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
-        .background(Color.white.opacity(0.9))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .leading) {
             RoundedRectangle(cornerRadius: 8)
@@ -1806,7 +1806,7 @@ private struct PlantQuizView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.9))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -1829,7 +1829,7 @@ private struct PlantQuizView: View {
     }
 
     private func answerBackgroundColor(for answer: String, in question: PlantQuizQuestion) -> Color {
-        guard let selectedAnswer else { return Color.white.opacity(0.9) }
+        guard let selectedAnswer else { return Color("DarkGreen").opacity(0.06) }
 
         if answer == question.correctAnswer {
             return Color("HTWGreen").opacity(0.18)
@@ -1839,7 +1839,7 @@ private struct PlantQuizView: View {
             return Color.red.opacity(0.14)
         }
 
-        return Color.white.opacity(0.72)
+        return Color("DarkGreen").opacity(0.06)
     }
 
     private func answerForegroundColor(for answer: String, in question: PlantQuizQuestion) -> Color {
@@ -1916,7 +1916,7 @@ private struct PlantQuizView: View {
             .foregroundColor(Color("DarkGreen"))
             .padding(.horizontal, 20)
             .padding(.vertical, 12)
-            .background(Color.white.opacity(0.9))
+            .background(.ultraThinMaterial)
             .clipShape(Capsule())
             .padding(.top, 8)
 
@@ -2107,7 +2107,7 @@ private struct TipArticleDetailView: View {
                     helpfulBox
                 }
                 .padding(22)
-                .background(Color.white.opacity(0.88))
+                .background(.ultraThinMaterial)
                 .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
                 .padding(.horizontal, 16)
                 .padding(.top, 12)
@@ -2217,7 +2217,7 @@ private struct TipArticleDetailView: View {
         }
         .padding(18)
         .frame(maxWidth: .infinity)
-        .background(Color.white.opacity(0.92))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.06), radius: 10, x: 0, y: 5)
     }
@@ -2268,7 +2268,7 @@ private struct WishlistPlantCard: View {
                         }
                     } label: {
                         Circle()
-                            .fill(Color.white.opacity(0.88))
+                            .fill(.ultraThinMaterial)
                             .frame(width: 42, height: 42)
                             .overlay {
                                 Image(systemName: "ellipsis")
@@ -2304,9 +2304,9 @@ private struct WishlistPlantCard: View {
             }
             .padding(12)
             .frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
-            .background(Color.white.opacity(0.88))
+            .background(.ultraThinMaterial)
         }
-        .background(Color.white.opacity(0.78))
+        .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 10, x: 0, y: 6)
     }

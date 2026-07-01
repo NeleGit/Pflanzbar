@@ -90,7 +90,7 @@ struct HomeView: View {
                     .font(.system(size: 17, weight: .semibold))
                     .foregroundColor(Color("DarkGreen"))
                     .frame(width: 40, height: 40)
-                    .background(Color.white)
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
             }
             .accessibilityLabel("Benachrichtigungen")
@@ -368,10 +368,10 @@ struct HomeView: View {
             } label: {
                 Text("Gießen")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(urgent ? .white : Color("DarkGreen"))
+                    .foregroundColor(urgent ? Color("Sand") : Color("HTWGreen"))
                     .padding(.horizontal, 14)
                     .padding(.vertical, 8)
-                    .background(urgent ? Color("HTWGreen") : Color("HTWGreen").opacity(0.12))
+                    .background(urgent ? Color("HTWGreen") : Color("HTWGreen").opacity(0.2))
                     .clipShape(Capsule())
             }
         }

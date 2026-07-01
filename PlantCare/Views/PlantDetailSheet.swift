@@ -248,7 +248,7 @@ struct PlantDetailSheet: View {
                         .foregroundColor(Color("DarkGreen"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color("DarkGreen").opacity(0.08))
+                        .background(Color("DarkGreen").opacity(0.15))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
             }
