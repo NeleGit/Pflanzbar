@@ -27,13 +27,18 @@ struct PlanView: View {
     // Track which rooms are expanded
     @State private var expandedRooms: Set<String> = []
 
-    // Show ALL rooms (including empty ones)
+    // Show ALL rooms (including empty ones and "Sonstige" for unassigned plants)
     private var allRooms: [String] {
         var rooms = Set(plantStorage.rooms)
         for plant in plantStorage.plants {
-            if let room = plant.room {
+            if let room = plant.room, !room.isEmpty {
                 rooms.insert(room)
             }
+        }
+        // Add "Sonstige" if there are plants without a room
+        let hasUnassigned = plantStorage.plants.contains { $0.room == nil || $0.room?.isEmpty == true }
+        if hasUnassigned {
+            rooms.insert("Sonstige")
         }
         return rooms.sorted()
     }
@@ -106,7 +111,10 @@ struct PlanView: View {
                     List {
                         ForEach(allRooms, id: \.self) { room in
                             Section {
-                                let roomPlants = plantStorage.plants.filter { ($0.room ?? "Sonstige") == room }
+                                let roomPlants = plantStorage.plants.filter {
+                                    let plantRoom = ($0.room?.isEmpty == false) ? $0.room! : "Sonstige"
+                                    return plantRoom == room
+                                }
 
                                 if expandedRooms.contains(room) {
                                     if roomPlants.isEmpty {
@@ -389,17 +397,19 @@ struct PlanView: View {
                     HStack(spacing: 6) {
                         Image(systemName: "drop")
                             .font(.system(size: 14))
-                            .foregroundColor(Color("HTWGreen"))
+                            .foregroundColor(plant.isWateringDue ? .red : Color("HTWGreen"))
                         VStack(alignment: .leading, spacing: 1) {
                             Text("Nächstes Gießen")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(Color("DarkGreen").opacity(0.5))
-                            Text("Morgen")
+                            Text(plant.wateringStatusLabel)
                                 .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(Color("DarkGreen"))
-                            Text("(21.05.)")
-                                .font(.system(size: 10))
-                                .foregroundColor(Color("DarkGreen").opacity(0.4))
+                                .foregroundColor(plant.isWateringDue ? .red : Color("DarkGreen"))
+                            if let nextDate = plant.nextWateringDate {
+                                Text("(\(formattedShortDate(nextDate)))")
+                                    .font(.system(size: 10))
+                                    .foregroundColor(Color("DarkGreen").opacity(0.4))
+                            }
                         }
                     }
 
@@ -415,12 +425,9 @@ struct PlanView: View {
                             Text("Nächstes Düngen")
                                 .font(.system(size: 10, weight: .medium))
                                 .foregroundColor(Color("DarkGreen").opacity(0.5))
-                            Text("In 5 Tagen")
+                            Text("–")
                                 .font(.system(size: 14, weight: .bold))
                                 .foregroundColor(Color("DarkGreen"))
-                            Text("(26.05.)")
-                                .font(.system(size: 10))
-                                .foregroundColor(Color("DarkGreen").opacity(0.4))
                         }
                     }
                 }
@@ -428,7 +435,7 @@ struct PlanView: View {
                 // Action buttons
                 HStack(spacing: 8) {
                     Button {
-                        // TODO: Mark as watered
+                        plantStorage.waterPlant(id: plant.id)
                     } label: {
                         Label("Gießen", systemImage: "drop.fill")
                             .font(.system(size: 12, weight: .semibold))
@@ -440,7 +447,7 @@ struct PlanView: View {
                     }
 
                     Button {
-                        // TODO: Mark as dusted
+                        plantStorage.dustPlant(id: plant.id)
                     } label: {
                         Label("Abstauben", systemImage: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
@@ -464,6 +471,12 @@ struct PlanView: View {
         var updatedPlant = plant
         updatedPlant.room = newRoom
         plantStorage.updatePlant(updatedPlant)
+    }
+
+    private func formattedShortDate(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "dd.MM."
+        return formatter.string(from: date)
     }
 }
 

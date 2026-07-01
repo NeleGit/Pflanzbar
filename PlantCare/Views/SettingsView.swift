@@ -147,6 +147,93 @@ struct SettingsView: View {
                         .background(Color.red)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
+
+                    // ⚠️ DEBUG ONLY – Add test plants that are overdue
+                    Button {
+                        let overduePlant = SavedPlantData(
+                            name: "Test-Monstera",
+                            scientificName: "Monstera deliciosa",
+                            nickname: "Überfällige Monsti",
+                            room: "Wohnzimmer",
+                            imageURL: "https://opb-img.plantbook.io/monstera%20deliciosa.jpg",
+                            maxSoilMoist: 45,
+                            lastWatered: Calendar.current.date(byAdding: .day, value: -10, to: Date()),
+                            wateringIntervalDays: 5,
+                            addedAt: Date()
+                        )
+                        let dueTodayPlant = SavedPlantData(
+                            name: "Test-Aloe",
+                            scientificName: "Aloe vera",
+                            nickname: "Heute-fällige Aloe",
+                            room: "Küche",
+                            imageURL: "https://opb-img.plantbook.io/aloe%20vera.jpg",
+                            maxSoilMoist: 20,
+                            lastWatered: Calendar.current.date(byAdding: .day, value: -7, to: Date()),
+                            wateringIntervalDays: 7,
+                            addedAt: Date()
+                        )
+                        let in1Day = SavedPlantData(
+                            name: "Test-Ficus",
+                            scientificName: "Ficus lyrata",
+                            nickname: "Morgen-Ficus",
+                            room: "Schlafzimmer",
+                            imageURL: "https://opb-img.plantbook.io/ficus%20lyrata.jpg",
+                            maxSoilMoist: 40,
+                            lastWatered: Calendar.current.date(byAdding: .day, value: -4, to: Date()),
+                            wateringIntervalDays: 5,
+                            addedAt: Date()
+                        )
+                        let in2Days = SavedPlantData(
+                            name: "Test-Calathea",
+                            scientificName: "Calathea orbifolia",
+                            nickname: "Übermorgen-Calathea",
+                            room: "Wohnzimmer",
+                            imageURL: "https://opb-img.plantbook.io/calathea%20orbifolia.jpg",
+                            maxSoilMoist: 50,
+                            lastWatered: Calendar.current.date(byAdding: .day, value: -3, to: Date()),
+                            wateringIntervalDays: 5,
+                            addedAt: Date()
+                        )
+                        let in3Days = SavedPlantData(
+                            name: "Test-Pilea",
+                            scientificName: "Pilea peperomioides",
+                            nickname: "In-3-Tagen-Pilea",
+                            room: "Küche",
+                            imageURL: "https://opb-img.plantbook.io/pilea%20peperomioides.jpg",
+                            maxSoilMoist: 35,
+                            lastWatered: Calendar.current.date(byAdding: .day, value: -4, to: Date()),
+                            wateringIntervalDays: 7,
+                            addedAt: Date()
+                        )
+                        let in4Days = SavedPlantData(
+                            name: "Test-Sansevieria",
+                            scientificName: "Sansevieria trifasciata",
+                            nickname: "In-4-Tagen-Sansevie",
+                            room: "Balkon",
+                            imageURL: "https://opb-img.plantbook.io/sansevieria%20trifasciata.jpg",
+                            maxSoilMoist: 15,
+                            lastWatered: Calendar.current.date(byAdding: .day, value: -10, to: Date()),
+                            wateringIntervalDays: 14,
+                            addedAt: Date()
+                        )
+                        plantStorage.addPlant(overduePlant)
+                        plantStorage.addPlant(dueTodayPlant)
+                        plantStorage.addPlant(in1Day)
+                        plantStorage.addPlant(in2Days)
+                        plantStorage.addPlant(in3Days)
+                        plantStorage.addPlant(in4Days)
+                    } label: {
+                        HStack {
+                            Image(systemName: "plus.circle")
+                            Text("2 überfällige Test-Pflanzen hinzufügen")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.orange)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
                 }
 
             }
