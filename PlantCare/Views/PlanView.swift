@@ -300,7 +300,7 @@ struct PlanView: View {
                     .font(.system(size: 15, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
                     .frame(width: 40, height: 40)
-                    .background(Color.white)
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
             }
 
@@ -312,7 +312,7 @@ struct PlanView: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
                     .frame(width: 40, height: 40)
-                    .background(Color.white)
+                    .background(.ultraThinMaterial)
                     .clipShape(Circle())
             }
         }
@@ -442,10 +442,10 @@ struct PlanView: View {
                     } label: {
                         Label("Gießen", systemImage: "drop.fill")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(Color("DarkGreen"))
+                            .foregroundColor(Color("HTWGreen"))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color("HTWGreen").opacity(0.12))
+                            .background(Color("HTWGreen").opacity(0.2))
                             .clipShape(Capsule())
                     }
 
@@ -454,10 +454,10 @@ struct PlanView: View {
                     } label: {
                         Label("Abstauben", systemImage: "sparkles")
                             .font(.system(size: 12, weight: .semibold))
-                            .foregroundColor(Color("DarkGreen"))
+                            .foregroundColor(Color("HTWGreen"))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color("DarkGreen").opacity(0.06))
+                            .background(Color("HTWGreen").opacity(0.1))
                             .clipShape(Capsule())
                     }
                 }
