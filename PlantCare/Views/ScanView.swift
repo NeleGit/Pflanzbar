@@ -8,10 +8,12 @@
 import SwiftUI
 import PhotosUI
 import AVFoundation
+import TipKit
 
 // Scan screen: Live camera with capture, gallery, and manual search
 struct ScanView: View {
     let permissionCoordinator: PermissionCoordinator
+    private let scanTip = ScanTip()
 
     // Camera manager for live preview and photo capture
     @StateObject private var cameraManager = CameraManager()
@@ -177,6 +179,7 @@ struct ScanView: View {
                                     .frame(width: 82, height: 82)
                             )
                     }
+                    .popoverTip(scanTip)
 
                     // Gallery + Manual search row
                     HStack(spacing: 16) {

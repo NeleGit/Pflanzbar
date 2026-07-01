@@ -10,6 +10,7 @@ import AVFoundation
 import Photos
 import CoreLocation
 import EventKit
+import TipKit
 
 // Settings screen: App preferences and user profile
 struct SettingsView: View {
@@ -216,6 +217,25 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(Color.orange)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    // ⚠️ DEBUG ONLY – Reset TipKit (show tips again)
+                    Button {
+                        try? Tips.resetDatastore()
+                        HomeTip.hasBeenSeen = false
+                        ScanTip.hasBeenSeen = false
+                        CollectionTip.hasBeenSeen = false
+                    } label: {
+                        HStack {
+                            Image(systemName: "arrow.counterclockwise")
+                            Text("Tips zurücksetzen")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.blue)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }

@@ -7,6 +7,7 @@
 
 import SwiftData
 import SwiftUI
+import TipKit
 
 // App Delegate for handling Quick Actions (home screen long press)
 class AppDelegate: NSObject, UIApplicationDelegate {
@@ -49,6 +50,13 @@ struct PlantCareApp: App {
     @State private var showSplash: Bool = true
     // Shared plant storage (JSON persistence)
     @StateObject private var plantStorage = PlantStorageService()
+
+    init() {
+        // Configure TipKit for app intro tips
+        try? Tips.configure([
+            .displayFrequency(.immediate)
+        ])
+    }
 
     var body: some Scene {
         WindowGroup {
