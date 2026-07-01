@@ -14,7 +14,6 @@ struct PlantCardView: View {
     @Query private var wishlistItems: [WishlistPlantItem]
     @State private var showWishlistAddedConfirmation: Bool = false
     @State private var showWishlistRemovedConfirmation: Bool = false
-    @State private var showCollectionConfirmation: Bool = false
     @State private var showAddPlant: Bool = false
 
     let plantName: String
@@ -285,11 +284,6 @@ struct PlantCardView: View {
         } message: {
             Text("Die Pflanze wurde aus deiner Wunschliste entfernt.")
         }
-        .alert("Hinzugefügt", isPresented: $showCollectionConfirmation) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text("Die Pflanze wurde deiner Sammlung hinzugefügt.")
-        }
         .navigationDestination(isPresented: $showAddPlant) {
             AddPlantView(
                 plantName: plantName,
@@ -302,12 +296,6 @@ struct PlantCardView: View {
                 maxHumidity: maxHumidity,
                 storage: plantStorage
             )
-        }
-    }
-
-    private var isInCollection: Bool {
-        plantStorage.plants.contains { plant in
-            plant.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
         }
     }
 

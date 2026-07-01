@@ -26,7 +26,8 @@ struct SettingsView: View {
     @State private var calendarStatus: String = "..."
 
     var body: some View {
-        ScrollView {
+        NavigationStack {
+            ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 // Section 1: Notifications
                 VStack(alignment: .leading, spacing: 12) {
@@ -86,43 +87,26 @@ struct SettingsView: View {
                     }
                 }
 
-                // Section 3: About
+                // Section 3: About (opens separate page)
                 VStack(alignment: .leading, spacing: 12) {
-                    Text("Über")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(Color("DarkGreen").opacity(0.5))
-                        .textCase(.uppercase)
-
-                    VStack(spacing: 0) {
+                    NavigationLink {
+                        AboutView()
+                    } label: {
                         HStack {
-                            Text("App")
+                            Image(systemName: "info.circle")
+                                .font(.system(size: 16))
+                                .foregroundColor(Color("HTWGreen"))
+                            Text("Über & Quellen")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundColor(Color("DarkGreen"))
                             Spacer()
-                            Text("Pflanzbar")
-                                .foregroundColor(Color("DarkGreen").opacity(0.5))
+                            Image(systemName: "chevron.right")
+                                .font(.system(size: 13))
+                                .foregroundColor(Color("DarkGreen").opacity(0.4))
                         }
                         .padding()
-
-                        Divider()
-
-                        HStack {
-                            Text("Team")
-                            Spacer()
-                            Text("HTW Berlin – IMI")
-                                .foregroundColor(Color("DarkGreen").opacity(0.5))
-                        }
-                        .padding()
-
-                        Divider()
-
-                        HStack {
-                            Text("Version")
-                            Spacer()
-                            Text("1.0.0")
-                                .foregroundColor(Color("DarkGreen").opacity(0.5))
-                        }
-                        .padding()
+                        .glassBox(cornerRadius: 14)
                     }
-                    .glassBox(cornerRadius: 14)
                 }
 
                 // ⚠️ DEBUG ONLY – Remove this section before release!
@@ -242,8 +226,10 @@ struct SettingsView: View {
             .padding(.bottom, 100)
         }
         .background(BackgroundView())
+        .navigationBarHidden(true)
         .onAppear {
             checkPermissions()
+        }
         }
     }
 
