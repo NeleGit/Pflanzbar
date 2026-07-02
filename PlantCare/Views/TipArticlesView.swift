@@ -37,37 +37,6 @@ struct DiscoverTip: Identifiable, Hashable {
         }
     }
 
-    var imageSearchQuery: String {
-        switch title {
-        case "Der richtige Standort für deine Pflanze", "Direkte Sonne richtig einschätzen", "Licht verstehen":
-            return "houseplant sunlight window"
-        case "Gießen lernen - weniger nach Plan, mehr nach Gefühl", "Wie oft sollte ich gießen?", "Wasser sparen":
-            return "watering houseplants"
-        case "Erde, Topf und Umtopfen einfach erklärt", "Der richtige Topf", "Umtopfen nach dem Kauf", "Alte Erde sinnvoll wiederverwenden":
-            return "repotting houseplant pot soil"
-        case "Überwässern", "Wurzelfäule vermeiden":
-            return "overwatered houseplant roots"
-        case "Falscher Standort", "Luftzug erkennen":
-            return "indoor plant window location"
-        case "Staub auf Blättern kann Pflanzen schwächen":
-            return "cleaning houseplant leaves"
-        case "Pflanzen wachsen nicht das ganze Jahr gleich stark", "Zimmerpflanzen im Winter":
-            return "houseplants winter windowsill"
-        case "Luftfeuchtigkeit ist für viele Zimmerpflanzen wichtig":
-            return "tropical houseplants humidity"
-        case "Dünger ist kein Ersatz für gute Pflege", "Dünger richtig dosieren":
-            return "houseplant fertilizer"
-        case "Pflanzen vermehren statt neu kaufen", "Ableger richtig bewurzeln":
-            return "houseplant propagation cuttings"
-        case "Keine chemischen Pestizide", "Schädlinge früh erkennen":
-            return "houseplant pests leaves"
-        case "Neue Blätter richtig deuten":
-            return "new leaf houseplant"
-        default:
-            return "houseplants care"
-        }
-    }
-
     var articleSections: [(title: String, body: String)] {
         switch title {
         case "Gießen lernen - weniger nach Plan, mehr nach Gefühl":
@@ -153,78 +122,14 @@ struct DiscoverTip: Identifiable, Hashable {
     ]
 }
 
-private actor TipArticleImageService {
-    static let shared = TipArticleImageService()
-    private var cache: [String: String?] = [:]
-
-    func imageURL(for query: String) async -> String? {
-        if cache.keys.contains(query) {
-            return cache[query] ?? nil
-        }
-
-        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
-        let urlString = "https://en.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch=\(encoded)&gsrlimit=1&prop=pageimages&pithumbsize=700&format=json&redirects=1"
-        guard let url = URL(string: urlString) else {
-            cache[query] = nil
-            return nil
-        }
-
-        do {
-            var request = URLRequest(url: url)
-            request.setValue("PlantCareApp/1.0 (iOS; Uni-Projekt HTW Berlin)", forHTTPHeaderField: "User-Agent")
-            let (data, _) = try await URLSession.shared.data(for: request)
-            let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
-            let pages = (json?["query"] as? [String: Any])?["pages"] as? [String: Any] ?? [:]
-            let imageURL = pages.values.compactMap { page -> String? in
-                let page = page as? [String: Any]
-                let thumbnail = page?["thumbnail"] as? [String: Any]
-                return thumbnail?["source"] as? String
-            }.first
-
-            cache[query] = imageURL
-            return imageURL
-        } catch {
-            cache[query] = nil
-            return nil
-        }
-    }
-}
-
 private struct TipArticleImageView: View {
     let tip: DiscoverTip
     var cornerRadius: CGFloat = 8
 
-    @State private var imageURL: String?
-    @State private var didLoad = false
-
     var body: some View {
-        Group {
-            if let imageURL, let url = URL(string: imageURL) {
-                AsyncImage(url: url) { phase in
-                    switch phase {
-                    case .empty:
-                        fallback.overlay(ProgressView().tint(tip.categoryAccent))
-                    case .success(let image):
-                        image
-                            .resizable()
-                            .scaledToFill()
-                    case .failure:
-                        fallback
-                    @unknown default:
-                        fallback
-                    }
-                }
-            } else {
-                fallback
-            }
-        }
+        fallback
         .clipped()
         .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .task(id: tip.id) {
-            guard !didLoad else { return }
-            didLoad = true
-            imageURL = await TipArticleImageService.shared.imageURL(for: tip.imageSearchQuery)
-        }
     }
 
     private var fallback: some View {
