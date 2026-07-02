@@ -344,13 +344,9 @@ struct DiscoverPlantDetailView: View {
                     .lineLimit(2)
             }
 
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(Color("DarkGreen").opacity(0.45))
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func problemCard(title: String, text: String) -> some View {
