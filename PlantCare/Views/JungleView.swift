@@ -11,8 +11,8 @@ import SwiftUI
 // Discover screen: plant inspiration and wishlist
 struct JungleView: View {
     @Environment(\.modelContext) private var modelContext
+    @EnvironmentObject private var plantStorage: PlantStorageService
     @Query(sort: \WishlistPlantItem.addedAt, order: .reverse) private var wishlistItems: [WishlistPlantItem]
-    @Query private var collectionItems: [CollectionPlantItem]
 
     @State private var selectedSection: DiscoverSection = .all
     @State private var searchText: String = ""
@@ -25,6 +25,8 @@ struct JungleView: View {
     @State private var expandedMythIDs: Set<String> = []
     @State private var selectedTipArticle: DiscoverTip?
     @State private var selectedPlantDetail: DiscoverPlantDetail?
+    @State private var wishlistItemForCollection: WishlistPlantItem?
+    @State private var showsWishlistAddPlant: Bool = false
     @State private var isLoadingPlantDetail: Bool = false
     @State private var showPlantDetailError: Bool = false
     @State private var plantDetailErrorMessage: String = ""
@@ -89,6 +91,26 @@ struct JungleView: View {
             }
             .navigationDestination(item: $selectedTipFilter) { filter in
                 TipFilterDetailView(title: filter.title, tips: tips(for: filter.title))
+            }
+            .navigationDestination(isPresented: $showsWishlistAddPlant) {
+                if let item = wishlistItemForCollection {
+                    AddPlantView(
+                        plantName: item.plantName,
+                        scientificName: item.scientificName,
+                        imageURL: item.imageURL ?? recommendedPlantImageURLs[item.scientificName],
+                        storage: plantStorage,
+                        dismissAfterSave: true,
+                        onSaveComplete: {
+                            modelContext.delete(item)
+                            selectedSection = .wishlist
+                        }
+                    )
+                }
+            }
+            .onChange(of: showsWishlistAddPlant) { _, isPresented in
+                if !isPresented {
+                    wishlistItemForCollection = nil
+                }
             }
             .navigationDestination(isPresented: $showsPlantQuiz) {
                 PlantQuizView()
@@ -242,6 +264,7 @@ struct JungleView: View {
                     ForEach(filteredWishlistItems) { item in
                         WishlistPlantCard(
                             item: item,
+                            onOpenDetail: { loadWishlistPlantDetail(for: item) },
                             onDelete: { deleteFromWishlist(item) },
                             onMoveToCollection: { moveToCollection(item) }
                         )
@@ -290,7 +313,7 @@ struct JungleView: View {
 
             HStack(spacing: 12) {
                 WishlistSummaryCard(title: "Wunschliste", icon: "heart.fill", count: wishlistItems.count)
-                WishlistSummaryCard(title: "Sammlung", icon: "camera.macro", count: collectionItems.count)
+                WishlistSummaryCard(title: "Sammlung", icon: "camera.macro", count: plantStorage.plants.count)
             }
         }
     }
@@ -634,17 +657,43 @@ struct JungleView: View {
     }
 
     private func loadDiscoverPlantDetail(for plant: DiscoverPlant) {
+        loadPlantDetail(
+            plantName: plant.name,
+            scientificName: plant.scientificName,
+            imageURL: nil,
+            description: plant.description,
+            wikiURL: nil
+        )
+    }
+
+    private func loadWishlistPlantDetail(for item: WishlistPlantItem) {
+        loadPlantDetail(
+            plantName: item.plantName,
+            scientificName: item.scientificName,
+            imageURL: item.imageURL,
+            description: item.plantDescription,
+            wikiURL: item.wikiURL
+        )
+    }
+
+    private func loadPlantDetail(
+        plantName: String,
+        scientificName: String,
+        imageURL: String?,
+        description: String,
+        wikiURL: String?
+    ) {
         guard !isLoadingPlantDetail else { return }
 
         isLoadingPlantDetail = true
 
         Task {
             var detail = DiscoverPlantDetail(
-                plantName: plant.name,
-                scientificName: plant.scientificName,
-                imageURL: nil,
-                description: plant.description,
-                wikiURL: nil,
+                plantName: plantName,
+                scientificName: scientificName,
+                imageURL: imageURL,
+                description: description,
+                wikiURL: wikiURL,
                 minLux: nil,
                 maxLux: nil,
                 minTemp: nil,
@@ -655,12 +704,12 @@ struct JungleView: View {
             )
 
             do {
-                if let plantbookResult = (try await plantbookService.search(query: plant.scientificName)).first {
+                if let plantbookResult = (try await plantbookService.search(query: scientificName)).first {
                     let careDetail = try await plantbookService.getDetail(pid: plantbookResult.pid)
                     detail = detail.withPlantbookData(
-                        plantName: plantbookResult.displayName.isEmpty ? plant.name : plantbookResult.displayName,
-                        scientificName: plantbookResult.pid.isEmpty ? plant.scientificName : plantbookResult.pid,
-                        imageURL: careDetail.imageURL,
+                        plantName: plantbookResult.displayName.isEmpty ? plantName : plantbookResult.displayName,
+                        scientificName: plantbookResult.pid.isEmpty ? scientificName : plantbookResult.pid,
+                        imageURL: careDetail.imageURL ?? imageURL,
                         minLux: careDetail.minLux,
                         maxLux: careDetail.maxLux,
                         minTemp: careDetail.minTemp,
@@ -674,7 +723,7 @@ struct JungleView: View {
                 if let wikiResult = (try await wikipediaService.search(query: detail.scientificName)).first {
                     let wikiDetail = try await wikipediaService.getDetail(pageId: wikiResult.pageId)
                     detail = detail.withWikipediaData(
-                        description: wikiDetail.extract.isEmpty ? plant.description : wikiDetail.extract,
+                        description: wikiDetail.extract.isEmpty ? description : wikiDetail.extract,
                         imageURL: detail.imageURL ?? wikiDetail.imageURL,
                         wikiURL: "https://en.wikipedia.org/?curid=\(wikiResult.pageId)"
                     )
@@ -958,20 +1007,8 @@ struct JungleView: View {
     }
 
     private func moveToCollection(_ item: WishlistPlantItem) {
-        let alreadyInCollection = collectionItems.contains { collectionItem in
-            collectionItem.scientificName.caseInsensitiveCompare(item.scientificName) == .orderedSame
-        }
-
-        if !alreadyInCollection {
-            let collectionItem = CollectionPlantItem(
-                plantName: item.plantName,
-                scientificName: item.scientificName,
-                imageURL: item.imageURL
-            )
-            modelContext.insert(collectionItem)
-        }
-
-        modelContext.delete(item)
+        wishlistItemForCollection = item
+        showsWishlistAddPlant = true
     }
 }
 
@@ -2244,6 +2281,7 @@ private struct TipArticleDetailView: View {
 
 private struct WishlistPlantCard: View {
     let item: WishlistPlantItem
+    let onOpenDetail: () -> Void
     let onDelete: () -> Void
     let onMoveToCollection: () -> Void
 
@@ -2309,6 +2347,8 @@ private struct WishlistPlantCard: View {
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 10, x: 0, y: 6)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture(perform: onOpenDetail)
     }
 
     @ViewBuilder
@@ -2389,5 +2429,6 @@ private struct WishlistSummaryCard: View {
 
 #Preview {
     JungleView()
+        .environmentObject(PlantStorageService())
         .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self], inMemory: true)
 }

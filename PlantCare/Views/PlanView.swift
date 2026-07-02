@@ -324,27 +324,27 @@ struct PlanView: View {
         HStack(spacing: 0) {
             // Left: Large plant image
             if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
-                AsyncImage(url: url) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 130, height: 170)
-                        .clipped()
-                } placeholder: {
-                    Color("HTWGreen").opacity(0.1)
-                        .frame(width: 130, height: 170)
-                        .overlay(ProgressView())
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .empty:
+                        plantImagePlaceholder
+                            .overlay(ProgressView().tint(Color("HTWGreen")))
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 130, height: 170)
+                            .clipped()
+                    case .failure:
+                        plantImagePlaceholder
+                    @unknown default:
+                        plantImagePlaceholder
+                    }
                 }
+                .frame(width: 130, height: 170)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
-                Color("HTWGreen").opacity(0.05)
-                    .frame(width: 130, height: 170)
-                    .overlay(
-                        Image(systemName: "leaf.fill")
-                            .font(.system(size: 32))
-                            .foregroundColor(Color("HTWGreen").opacity(0.3))
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                plantImagePlaceholder
             }
 
             // Right: Info section
@@ -466,6 +466,29 @@ struct PlanView: View {
             .padding(.vertical, 10)
         }
         .glassBox(cornerRadius: 14)
+    }
+
+    private var plantImagePlaceholder: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.32),
+                    Color("HTWGreen").opacity(0.16)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Circle()
+                .fill(Color("HTWGreen").opacity(0.12))
+                .frame(width: 86, height: 86)
+
+            Image(systemName: "leaf.fill")
+                .font(.system(size: 46, weight: .semibold))
+                .foregroundColor(Color("HTWGreen").opacity(0.72))
+        }
+        .frame(width: 130, height: 170)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Data Operations
