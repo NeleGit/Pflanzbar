@@ -6,6 +6,7 @@
 //
 
 import SwiftUI
+import PhotosUI
 
 // Detail view for a saved plant – shows care schedule and plant profile
 struct PlantDetailSheet: View {
@@ -13,6 +14,10 @@ struct PlantDetailSheet: View {
     @EnvironmentObject var plantStorage: PlantStorageService
     @Environment(\.dismiss) private var dismiss
     @State private var isEditing: Bool = false
+    @State private var showImagePicker: Bool = false
+    @State private var showCamera: Bool = false
+    @State private var showImageSourceSheet: Bool = false
+    @State private var selectedImage: UIImage?
 
     // Live plant data (updates immediately after save)
     private var currentPlant: SavedPlantData {
@@ -108,14 +113,45 @@ struct PlantDetailSheet: View {
             editNotes = plant.notes ?? ""
             editPetFriendly = plant.petFriendly ?? ""
         }
+        .sheet(isPresented: $showImagePicker) {
+            PhotoPicker(image: $selectedImage)
+                .onDisappear { saveSelectedImage() }
+        }
+        .fullScreenCover(isPresented: $showCamera) {
+            CameraImagePicker(image: $selectedImage)
+                .onDisappear { saveSelectedImage() }
+        }
+    }
+
+    private func saveSelectedImage() {
+        guard let image = selectedImage else { return }
+        plantStorage.saveUserPhoto(image, for: plant.id)
+        selectedImage = nil
+    }
+
+    private func removeLocalPhoto() {
+        if let path = currentPlant.localImagePath {
+            let url = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appendingPathComponent(path)
+            try? FileManager.default.removeItem(at: url)
+        }
+        if let index = plantStorage.plants.firstIndex(where: { $0.id == plant.id }) {
+            plantStorage.plants[index].localImagePath = nil
+            plantStorage.savePlants()
+        }
     }
 
     // MARK: - Header
 
     private var headerSection: some View {
         ZStack(alignment: .bottomLeading) {
-            // Plant image
-            if let imageURL = currentPlant.imageURL, let url = URL(string: imageURL) {
+            // Plant image: Local photo > API image > Placeholder
+            if let localImage = plantStorage.loadUserPhoto(for: currentPlant) {
+                Image(uiImage: localImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(height: 280)
+                    .clipped()
+            } else if let imageURL = currentPlant.imageURL, let url = URL(string: imageURL) {
                 AsyncImage(url: url) { image in
                     image
                         .resizable()
@@ -137,6 +173,44 @@ struct PlantDetailSheet: View {
                     )
             }
 
+            // Camera icon overlay (bottom-right of image)
+            VStack {
+                Spacer()
+                HStack {
+                    Spacer()
+                    Menu {
+                        Button {
+                            showCamera = true
+                        } label: {
+                            Label("Foto aufnehmen", systemImage: "camera")
+                        }
+                        Button {
+                            showImagePicker = true
+                        } label: {
+                            Label("Aus Mediathek", systemImage: "photo.on.rectangle")
+                        }
+                        if currentPlant.localImagePath != nil {
+                            Divider()
+                            Button(role: .destructive) {
+                                removeLocalPhoto()
+                            } label: {
+                                Label("Foto entfernen", systemImage: "trash")
+                            }
+                        }
+                    } label: {
+                        Image(systemName: "camera.fill")
+                            .font(.system(size: 14))
+                            .foregroundColor(.white)
+                            .frame(width: 36, height: 36)
+                            .background(Color.black.opacity(0.5))
+                            .clipShape(Circle())
+                    }
+                    .padding(.trailing, 16)
+                    .padding(.bottom, 50)
+                }
+            }
+            .frame(height: 280)
+
             // Dark gradient overlay for text readability
             LinearGradient(
                 colors: [.clear, .black.opacity(0.6)],
@@ -145,8 +219,9 @@ struct PlantDetailSheet: View {
             )
             .frame(height: 140)
             .frame(maxHeight: .infinity, alignment: .bottom)
+            .allowsHitTesting(false)
 
-            // Plant name and info (on glass background)
+            // Plant name and info
             VStack(alignment: .leading, spacing: 4) {
                 Text(currentPlant.displayName)
                     .font(.system(size: 28, weight: .bold))
@@ -472,5 +547,71 @@ struct PlantDetailSheet: View {
         updatedPlant.notes = editNotes.isEmpty ? nil : editNotes
         updatedPlant.petFriendly = editPetFriendly.isEmpty ? nil : editPetFriendly
         plantStorage.updatePlant(updatedPlant)
+    }
+}
+
+
+// MARK: - Photo Picker (Mediathek)
+struct PhotoPicker: UIViewControllerRepresentable {
+    @Binding var image: UIImage?
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> PHPickerViewController {
+        var config = PHPickerConfiguration()
+        config.filter = .images
+        config.selectionLimit = 1
+        let picker = PHPickerViewController(configuration: config)
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: PHPickerViewController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    class Coordinator: NSObject, PHPickerViewControllerDelegate {
+        let parent: PhotoPicker
+        init(_ parent: PhotoPicker) { self.parent = parent }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            picker.dismiss(animated: true)
+            guard let provider = results.first?.itemProvider, provider.canLoadObject(ofClass: UIImage.self) else { return }
+            provider.loadObject(ofClass: UIImage.self) { image, _ in
+                DispatchQueue.main.async {
+                    self.parent.image = image as? UIImage
+                }
+            }
+        }
+    }
+}
+
+// MARK: - Camera Image Picker
+struct CameraImagePicker: UIViewControllerRepresentable {
+    @Binding var image: UIImage?
+    @Environment(\.dismiss) private var dismiss
+
+    func makeUIViewController(context: Context) -> UIImagePickerController {
+        let picker = UIImagePickerController()
+        picker.sourceType = .camera
+        picker.delegate = context.coordinator
+        return picker
+    }
+
+    func updateUIViewController(_ uiViewController: UIImagePickerController, context: Context) {}
+
+    func makeCoordinator() -> Coordinator { Coordinator(self) }
+
+    class Coordinator: NSObject, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+        let parent: CameraImagePicker
+        init(_ parent: CameraImagePicker) { self.parent = parent }
+
+        func imagePickerController(_ picker: UIImagePickerController, didFinishPickingMediaWithInfo info: [UIImagePickerController.InfoKey: Any]) {
+            parent.image = info[.originalImage] as? UIImage
+            picker.dismiss(animated: true)
+        }
+
+        func imagePickerControllerDidCancel(_ picker: UIImagePickerController) {
+            picker.dismiss(animated: true)
+        }
     }
 }
