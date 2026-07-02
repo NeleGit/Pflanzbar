@@ -2343,20 +2343,12 @@ private struct PlantArtwork: View {
             Circle()
                 .fill(color.opacity(0.14))
                 .frame(width: 94, height: 94)
-                .offset(x: -22, y: 12)
 
             Image(systemName: symbol)
                 .font(.system(size: 62, weight: .semibold))
                 .foregroundColor(color.opacity(0.82))
                 .shadow(color: Color("DarkGreen").opacity(0.12), radius: 5, x: 0, y: 4)
 
-            ForEach(0..<3) { index in
-                Image(systemName: "leaf.fill")
-                    .font(.system(size: 28 + CGFloat(index * 5), weight: .bold))
-                    .foregroundColor(color.opacity(0.28))
-                    .rotationEffect(.degrees(Double(index * 30 - 28)))
-                    .offset(x: CGFloat(index * 28 - 34), y: CGFloat(index * 12 - 12))
-            }
         }
     }
 }
