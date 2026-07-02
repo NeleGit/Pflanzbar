@@ -57,6 +57,27 @@ class PlantStorageService: ObservableObject {
         }
     }
 
+    // Save a user photo for a plant and update the localImagePath
+    func saveUserPhoto(_ image: UIImage, for plantId: UUID) {
+        let fileName = "\(plantId.uuidString).jpg"
+        let url = getFileURL(fileName)
+        if let data = image.jpegData(compressionQuality: 0.8) {
+            try? data.write(to: url)
+            if let index = plants.firstIndex(where: { $0.id == plantId }) {
+                plants[index].localImagePath = fileName
+                savePlants()
+            }
+        }
+    }
+
+    // Load a user photo from Documents
+    func loadUserPhoto(for plant: SavedPlantData) -> UIImage? {
+        guard let path = plant.localImagePath else { return nil }
+        let url = getFileURL(path)
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return UIImage(data: data)
+    }
+
     // MARK: - Rooms
 
     func addRoom(_ room: String) {
@@ -117,7 +138,7 @@ class PlantStorageService: ObservableObject {
 
     // MARK: - JSON Persistence
 
-    private func savePlants() {
+    func savePlants() {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         guard let data = try? encoder.encode(plants) else { return }

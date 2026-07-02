@@ -21,6 +21,7 @@ struct ScanView: View {
     // Controls sheets
     @State private var showManualSearch: Bool = false
     @State private var showPlantCard: Bool = false
+    @State private var isFlashOn: Bool = false
 
     // Photo picker selection
     @State private var photoSelection: PhotosPickerItem?
@@ -138,6 +139,27 @@ struct ScanView: View {
             Color.black.opacity(0.3)
                 .ignoresSafeArea()
                 .allowsHitTesting(false)
+
+            // Flash toggle button (top-right)
+            VStack {
+                HStack {
+                    Spacer()
+                    Button {
+                        isFlashOn.toggle()
+                        toggleFlash()
+                    } label: {
+                        Image(systemName: isFlashOn ? "bolt.fill" : "bolt.slash.fill")
+                            .font(.system(size: 16, weight: .semibold))
+                            .foregroundColor(isFlashOn ? .yellow : .white)
+                            .frame(width: 40, height: 40)
+                            .background(Color.white.opacity(isFlashOn ? 0.25 : 0.12))
+                            .clipShape(Circle())
+                    }
+                    .padding(.trailing, 20)
+                    .padding(.top, 10)
+                }
+                Spacer()
+            }
 
             // Content overlay
             VStack {
@@ -330,6 +352,14 @@ struct ScanView: View {
     private func checkCameraPermission() {
         let status = AVCaptureDevice.authorizationStatus(for: .video)
         cameraPermissionDenied = (status == .denied || status == .restricted)
+    }
+
+    // Toggle flash/torch on the camera
+    private func toggleFlash() {
+        guard let device = AVCaptureDevice.default(for: .video), device.hasTorch else { return }
+        try? device.lockForConfiguration()
+        device.torchMode = isFlashOn ? .on : .off
+        device.unlockForConfiguration()
     }
 
     // ⚠️ DEBUG ONLY – Remove before release!
