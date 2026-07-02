@@ -22,7 +22,6 @@ struct JungleView: View {
     @State private var selectedTipFilter: TipFilterSelection?
     @State private var showsPlantQuiz = false
     @State private var showsMythTips: Bool = false
-    @State private var expandedMythIDs: Set<String> = []
     @State private var selectedTipArticle: DiscoverTip?
     @State private var selectedPlantDetail: DiscoverPlantDetail?
     @State private var wishlistItemForCollection: WishlistPlantItem?
@@ -91,6 +90,9 @@ struct JungleView: View {
             }
             .navigationDestination(item: $selectedTipFilter) { filter in
                 TipFilterDetailView(title: filter.title, tips: tips(for: filter.title))
+            }
+            .navigationDestination(isPresented: $showsMythTips) {
+                MythTipsDetailView()
             }
             .navigationDestination(isPresented: $showsWishlistAddPlant) {
                 if let item = wishlistItemForCollection {
@@ -744,76 +746,12 @@ struct JungleView: View {
     }
 
     private var tipsPlaceholder: some View {
-        Group {
-            if showsMythTips {
-                mythTipsPage
-            } else {
-                VStack(alignment: .leading, spacing: 22) {
-                    tipTopicChips
-                    recommendedTipSection
-                    tipCategorySection
-                    quizEntrySection
-                    allTipsSection
-                }
-            }
-        }
-    }
-
-    private var mythTipsPage: some View {
-        VStack(alignment: .leading, spacing: 16) {
-            HStack(spacing: 10) {
-                Button {
-                    showsMythTips = false
-                    expandedMythIDs.removeAll()
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .frame(width: 34, height: 34)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                }
-                .buttonStyle(.plain)
-
-                VStack(alignment: .leading, spacing: 3) {
-                    Text("Mythos oder Wahrheit")
-                        .font(.system(size: 24, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-
-                    Text("Aufgeklärt & getestet")
-                        .font(.system(size: 13, weight: .semibold))
-                        .foregroundColor(Color("DarkGreen").opacity(0.62))
-                }
-
-                Spacer()
-            }
-
-            VStack(spacing: 12) {
-                ForEach(PlantMyth.sampleMyths) { myth in
-                    MythTipCard(
-                        myth: myth,
-                        isExpanded: expandedMythIDs.contains(myth.id),
-                        onToggle: { toggleMyth(myth) }
-                    )
-                }
-            }
-        }
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 30)
-                .onEnded { value in
-                    guard value.translation.width > 80,
-                          abs(value.translation.height) < 60 else { return }
-                    showsMythTips = false
-                    expandedMythIDs.removeAll()
-                }
-        )
-    }
-
-    private func toggleMyth(_ myth: PlantMyth) {
-        if expandedMythIDs.contains(myth.id) {
-            expandedMythIDs.remove(myth.id)
-        } else {
-            expandedMythIDs.insert(myth.id)
+        VStack(alignment: .leading, spacing: 22) {
+            tipTopicChips
+            recommendedTipSection
+            tipCategorySection
+            quizEntrySection
+            allTipsSection
         }
     }
 
@@ -1453,6 +1391,80 @@ private struct DiscoverCategoryCard: View {
     }
 }
 
+private struct MythTipsDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var expandedMythIDs: Set<String> = []
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+
+                VStack(spacing: 12) {
+                    ForEach(PlantMyth.sampleMyths) { myth in
+                        MythTipCard(
+                            myth: myth,
+                            isExpanded: expandedMythIDs.contains(myth.id),
+                            onToggle: { toggleMyth(myth) }
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 54)
+            .padding(.bottom, 116)
+        }
+        .background(BackgroundView())
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 16)
+                .onEnded { value in
+                    guard value.startLocation.x < 70,
+                          value.translation.width > 80,
+                          abs(value.translation.height) < 60 else { return }
+                    dismiss()
+                }
+        )
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .frame(width: 34, height: 34)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Mythos oder Wahrheit")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+
+                Text("Aufgeklärt & getestet")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen").opacity(0.62))
+            }
+
+            Spacer()
+        }
+    }
+
+    private func toggleMyth(_ myth: PlantMyth) {
+        if expandedMythIDs.contains(myth.id) {
+            expandedMythIDs.remove(myth.id)
+        } else {
+            expandedMythIDs.insert(myth.id)
+        }
+    }
+}
+
 private struct MythTipCard: View {
     let myth: PlantMyth
     let isExpanded: Bool
@@ -2001,7 +2013,6 @@ private struct PlantQuizView: View {
 private struct TipFilterDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedTipArticle: DiscoverTip?
-    @State private var isBackSwipeActive = false
 
     let title: String
     let tips: [DiscoverTip]
@@ -2018,7 +2029,6 @@ private struct TipFilterDetailView: View {
                 VStack(spacing: 12) {
                     ForEach(tips) { tip in
                         Button {
-                            guard !isBackSwipeActive else { return }
                             selectedTipArticle = tip
                         } label: {
                             TipListCard(tip: tip)
@@ -2039,19 +2049,11 @@ private struct TipFilterDetailView: View {
                 selectedTipArticle = nil
             }
         }
-        .highPriorityGesture(
+        .simultaneousGesture(
             DragGesture(minimumDistance: 16)
-                .onChanged { value in
-                    guard selectedTipArticle == nil else { return }
-                    let isHorizontalSwipe = value.translation.width > 24 && abs(value.translation.height) < 36
-                    if isHorizontalSwipe {
-                        isBackSwipeActive = true
-                    }
-                }
                 .onEnded { value in
-                    defer { isBackSwipeActive = false }
                     guard selectedTipArticle == nil,
-                          isBackSwipeActive,
+                          value.startLocation.x < 70,
                           value.translation.width > 80,
                           abs(value.translation.height) < 60 else { return }
                     dismiss()
@@ -2094,6 +2096,13 @@ private struct TipFilterDetailView: View {
 private struct TipArticleDetailView: View {
     let tip: DiscoverTip
     let onClose: () -> Void
+
+    @State private var helpfulSelection: HelpfulSelection?
+
+    private enum HelpfulSelection {
+        case yes
+        case okay
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -2248,8 +2257,15 @@ private struct TipArticleDetailView: View {
                 .foregroundColor(Color("DarkGreen"))
 
             HStack(spacing: 12) {
-                helpfulButton(title: "Ja", icon: "heart")
-                helpfulButton(title: "Geht so", icon: nil)
+                helpfulButton(title: "Ja", icon: "heart", selection: .yes)
+                helpfulButton(title: "Geht so", icon: nil, selection: .okay)
+            }
+
+            if helpfulSelection != nil {
+                Text("Danke für dein Feedback.")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen").opacity(0.54))
+                    .transition(.opacity.combined(with: .move(edge: .top)))
             }
         }
         .padding(18)
@@ -2259,23 +2275,32 @@ private struct TipArticleDetailView: View {
         .shadow(color: Color("DarkGreen").opacity(0.06), radius: 10, x: 0, y: 5)
     }
 
-    private func helpfulButton(title: String, icon: String?) -> some View {
-        HStack(spacing: 6) {
-            if let icon {
-                Image(systemName: icon)
+    private func helpfulButton(title: String, icon: String?, selection: HelpfulSelection) -> some View {
+        let isSelected = helpfulSelection == selection
+
+        return Button {
+            withAnimation(.easeInOut(duration: 0.2)) {
+                helpfulSelection = selection
             }
-            Text(title)
+        } label: {
+            HStack(spacing: 6) {
+                if let icon {
+                    Image(systemName: icon)
+                }
+                Text(title)
+            }
+            .font(.system(size: 14, weight: .bold))
+            .foregroundColor(isSelected ? .white : Color("DarkGreen").opacity(0.72))
+            .padding(.horizontal, 22)
+            .padding(.vertical, 10)
+            .background(isSelected ? Color("HTWGreen") : Color.white.opacity(0.86))
+            .clipShape(Capsule())
+            .overlay {
+                Capsule()
+                    .stroke(isSelected ? Color("HTWGreen") : Color("DarkGreen").opacity(0.12), lineWidth: 1)
+            }
         }
-        .font(.system(size: 14, weight: .bold))
-        .foregroundColor(Color("DarkGreen").opacity(0.72))
-        .padding(.horizontal, 22)
-        .padding(.vertical, 10)
-        .background(Color.white.opacity(0.86))
-        .clipShape(Capsule())
-        .overlay {
-            Capsule()
-                .stroke(Color("DarkGreen").opacity(0.12), lineWidth: 1)
-        }
+        .buttonStyle(.plain)
     }
 }
 
