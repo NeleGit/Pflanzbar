@@ -10,6 +10,7 @@ struct DiscoverPlantDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Query private var wishlistItems: [WishlistPlantItem]
+    @State private var isDescriptionExpanded = false
 
     let detail: DiscoverPlantDetail
 
@@ -168,22 +169,25 @@ struct DiscoverPlantDetailView: View {
                 quickFact(icon: "chart.bar.fill", title: difficultyTitle, subtitle: "Pflegelevel", tint: Color("HTWGreen"))
             }
 
-            Text(shortDescription)
+            Text(isDescriptionExpanded ? detail.description : shortDescription)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color("DarkGreen").opacity(0.72))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let wikiURL = detail.wikiURL, let url = URL(string: wikiURL) {
-                Link(destination: url) {
-                    HStack(spacing: 5) {
-                        Text("Mehr über diese Pflanze")
-                        Image(systemName: "chevron.down")
-                    }
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color("HTWGreen"))
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isDescriptionExpanded.toggle()
                 }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(isDescriptionExpanded ? "Weniger anzeigen" : "Mehr über diese Pflanze")
+                    Image(systemName: isDescriptionExpanded ? "chevron.up" : "chevron.down")
+                }
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Color("HTWGreen"))
             }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
