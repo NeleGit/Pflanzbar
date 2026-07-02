@@ -171,20 +171,6 @@ struct JungleView: View {
             }
 
             Spacer()
-
-            Button {
-                selectedSection = .wishlist
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 50, height: 50)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
-                    .shadow(color: Color("DarkGreen").opacity(0.08), radius: 10, x: 0, y: 6)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Suche öffnen")
         }
     }
 
