@@ -351,10 +351,6 @@ struct DiscoverPlantDetailView: View {
 
     private func problemCard(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            plantImage
-                .frame(height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-
             Text(title)
                 .font(.system(size: 10, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
@@ -367,8 +363,8 @@ struct DiscoverPlantDetailView: View {
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
         .background(Color.white.opacity(0.78))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
