@@ -895,7 +895,6 @@ struct JungleView: View {
         }
     }
 
-
     private var tipTopics: [String] {
         ["Alle Themen"] + Array(Set(discoverTips.map(\.category))).sorted()
     }

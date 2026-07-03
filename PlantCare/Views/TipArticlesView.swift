@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 struct DiscoverTip: Identifiable, Hashable {
     let id = UUID()
@@ -35,6 +36,67 @@ struct DiscoverTip: Identifiable, Hashable {
         case "Nachhaltig": return "Grüner pflegen mit weniger Ressourcen."
         default: return text
         }
+    }
+
+    var previewImageCandidates: [String] {
+        let explicitNames: [String]
+
+        switch title {
+        case "Gießen lernen - weniger nach Plan, mehr nach Gefühl":
+            explicitNames = ["gießen lernen", "Gießen lernen", "Giessen lernen", "TipWatering"]
+        case "Der richtige Standort für deine Pflanze":
+            explicitNames = ["richtiger standort für pflanzen", "Der richtige Standort", "TipLocation", "TipLight"]
+        case "Erde, Topf und Umtopfen einfach erklärt":
+            explicitNames = ["erde, topf umtopfen", "Erde Topf Umtopfen", "Umtopfen", "TipSoil"]
+        case "Wie oft sollte ich gießen?":
+            explicitNames = ["wie oft gießen", "Wie oft sollte ich gießen", "Tipps&Tricks", "TipWateringFrequency"]
+        case "Licht verstehen":
+            explicitNames = ["licht verstehen", "Licht verstehen", "TipLight"]
+        case "Der richtige Topf":
+            explicitNames = ["richtiger topf", "Der richtige Topf", "TipPot"]
+        case "Überwässern":
+            explicitNames = ["überwässern", "Überwässern", "Ueberwaessern", "TipOverwatering"]
+        case "Falscher Standort":
+            explicitNames = ["falscher standort", "Falscher Standort", "TipWrongLocation"]
+        case "Staub auf Blättern kann Pflanzen schwächen":
+            explicitNames = ["staub schwächt pflanzen", "staub auf blättern", "Staub auf Blättern", "Staub auf Blaettern", "TipDust"]
+        case "Pflanzen wachsen nicht das ganze Jahr gleich stark":
+            explicitNames = ["pflanzen wachsen nicht das ganze jahr gleich stark", "Pflanzen wachsen nicht das ganze Jahr gleich stark", "TipGrowth"]
+        case "Luftfeuchtigkeit ist für viele Zimmerpflanzen wichtig":
+            explicitNames = ["Luftfeuchtigkeit wichtig", "Luftfeuchtigkeit", "TipHumidity"]
+        case "Dünger ist kein Ersatz für gute Pflege":
+            explicitNames = ["dünger ersatz pflege", "Dünger", "Duenger", "TipFertilizer"]
+        case "Wasser sparen":
+            explicitNames = ["wasser sparen", "Wasser sparen", "TipSaveWater"]
+        case "Pflanzen vermehren statt neu kaufen":
+            explicitNames = ["pflanzen vermehren statt neu kaufen", "Pflanzen vermehren", "TipPropagation"]
+        case "Keine chemischen Pestizide":
+            explicitNames = ["keine chemischen pestizide", "Keine chemischen Pestizide", "TipPesticides"]
+        case "Ableger richtig bewurzeln":
+            explicitNames = ["pflanzen vermehren statt neu kaufen", "Ableger richtig bewurzeln", "TipCuttings"]
+        case "Alte Erde sinnvoll wiederverwenden":
+            explicitNames = ["erde, topf umtopfen", "Alte Erde sinnvoll wiederverwenden", "TipReuseSoil"]
+        case "Schädlinge früh erkennen":
+            explicitNames = ["keine chemischen pestizide", "Schädlinge früh erkennen", "Schaedlinge frueh erkennen", "TipPests"]
+        case "Wurzelfäule vermeiden":
+            explicitNames = ["überwässern", "Wurzelfäule vermeiden", "Wurzelfaeule vermeiden", "TipRootRot"]
+        case "Dünger richtig dosieren":
+            explicitNames = ["dünger ersatz pflege", "Dünger richtig dosieren", "Duenger richtig dosieren", "TipFertilizerDose"]
+        case "Luftzug erkennen":
+            explicitNames = ["falscher standort", "Luftzug erkennen", "TipDraft"]
+        case "Umtopfen nach dem Kauf":
+            explicitNames = ["größerer Topf", "erde, topf umtopfen", "Umtopfen nach dem Kauf", "TipRepotAfterBuying"]
+        case "Direkte Sonne richtig einschätzen":
+            explicitNames = ["licht verstehen", "Direkte Sonne richtig einschätzen", "Direkte Sonne richtig einschaetzen", "TipDirectSun"]
+        case "Zimmerpflanzen im Winter":
+            explicitNames = ["pflanzen wachsen nicht das ganze jahr gleich stark", "Zimmerpflanzen im Winter", "TipWinter"]
+        case "Neue Blätter richtig deuten":
+            explicitNames = ["pexels-safari-consoler-3290243-11612595", "Neue Blätter richtig deuten", "Neue Blaetter richtig deuten", "TipNewLeaves"]
+        default:
+            explicitNames = []
+        }
+
+        return explicitNames + [title, title.replacingOccurrences(of: "?", with: "")]
     }
 
     var articleSections: [(title: String, body: String)] {
@@ -127,9 +189,24 @@ private struct TipArticleImageView: View {
     var cornerRadius: CGFloat = 8
 
     var body: some View {
-        fallback
-        .clipped()
-        .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        GeometryReader { proxy in
+            Group {
+                if let previewImageName {
+                    Image(previewImageName)
+                        .resizable()
+                        .scaledToFill()
+                } else {
+                    fallback
+                }
+            }
+            .frame(width: proxy.size.width, height: proxy.size.height)
+            .clipped()
+            .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
+        }
+    }
+
+    private var previewImageName: String? {
+        tip.previewImageCandidates.first { UIImage(named: $0) != nil }
     }
 
     private var fallback: some View {
@@ -153,7 +230,7 @@ struct FeaturedTipCard: View {
     var body: some View {
         HStack(spacing: 0) {
             TipArticleImageView(tip: tip, cornerRadius: 0)
-                .frame(width: 118)
+                .frame(width: 118, height: 178)
 
             VStack(alignment: .leading, spacing: 8) {
                 tipCategoryLabel
@@ -180,7 +257,7 @@ struct FeaturedTipCard: View {
             .padding(16)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .frame(maxWidth: .infinity, minHeight: 178)
+        .frame(maxWidth: .infinity, minHeight: 178, maxHeight: 178)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 12, x: 0, y: 6)
@@ -202,7 +279,7 @@ struct TipListCard: View {
     var body: some View {
         HStack(spacing: 12) {
             TipArticleImageView(tip: tip)
-                .frame(width: 88)
+                .frame(width: 88, height: 88)
 
             VStack(alignment: .leading, spacing: 6) {
                 HStack(spacing: 5) {
@@ -225,9 +302,10 @@ struct TipListCard: View {
                 .font(.system(size: 11, weight: .semibold))
                 .foregroundColor(Color("DarkGreen").opacity(0.46))
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .padding(12)
-        .frame(maxWidth: .infinity, minHeight: 104, alignment: .leading)
+        .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .overlay(alignment: .leading) {
@@ -342,7 +420,7 @@ struct TipFilterDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(displayTitle)
                     .font(.system(size: 29, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(.white)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
@@ -443,18 +521,8 @@ struct TipArticleDetailView: View {
 
     private var articleHeader: some View {
         ZStack(alignment: .topLeading) {
-            Color("DarkGreen")
-                .opacity(0.16)
+            Color.clear
                 .frame(height: 96)
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: 0,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 42,
-                        topTrailingRadius: 0,
-                        style: .continuous
-                    )
-                )
 
             Button {
                 onClose()
