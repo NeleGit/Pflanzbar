@@ -18,6 +18,8 @@ struct SavedPlantData: Codable, Identifiable {
     var potDiameter: String?
     var notes: String?
     let imageURL: String?
+    // Local user photo (saved in Documents)
+    var localImagePath: String?
     // Care values from Plantbook
     var maxLux: Int?
     var maxSoilMoist: Int?

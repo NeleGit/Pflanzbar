@@ -19,6 +19,7 @@ struct PlanView: View {
     @State private var showAddRoom: Bool = false
     @State private var newRoomName: String = ""
     @State private var isEditMode: Bool = false
+    @State private var showManualAddPlant: Bool = false
     @State private var selectedPlant: SavedPlantData? = nil
     @State private var plantToDelete: SavedPlantData? = nil
     @State private var showDeleteConfirmation: Bool = false
@@ -276,6 +277,9 @@ struct PlanView: View {
         .sheet(item: $selectedPlant) { plant in
             PlantDetailSheet(plant: plant)
         }
+        .sheet(isPresented: $showManualAddPlant) {
+            ManualAddPlantView()
+        }
     }
 
     // MARK: - Header
@@ -304,9 +308,18 @@ struct PlanView: View {
                     .clipShape(Circle())
             }
 
-            // Add room button
-            Button {
-                showAddRoom = true
+            // Add menu (plant or room)
+            Menu {
+                Button {
+                    showManualAddPlant = true
+                } label: {
+                    Label("Pflanze hinzufügen", systemImage: "leaf.fill")
+                }
+                Button {
+                    showAddRoom = true
+                } label: {
+                    Label("Raum erstellen", systemImage: "plus.rectangle")
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .bold))
@@ -322,8 +335,15 @@ struct PlanView: View {
 
     private func plantRow(plant: SavedPlantData) -> some View {
         HStack(spacing: 0) {
-            // Left: Large plant image
-            if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
+            // Left: Large plant image (local photo > API image > placeholder)
+            if let localImage = plantStorage.loadUserPhoto(for: plant) {
+                Image(uiImage: localImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 130, height: 170)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
                 AsyncImage(url: url) { phase in
                     switch phase {
                     case .empty:
