@@ -10,6 +10,7 @@ struct DiscoverPlantDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
     @Query private var wishlistItems: [WishlistPlantItem]
+    @State private var isDescriptionExpanded = false
 
     let detail: DiscoverPlantDetail
 
@@ -168,22 +169,25 @@ struct DiscoverPlantDetailView: View {
                 quickFact(icon: "chart.bar.fill", title: difficultyTitle, subtitle: "Pflegelevel", tint: Color("HTWGreen"))
             }
 
-            Text(shortDescription)
+            Text(isDescriptionExpanded ? detail.description : shortDescription)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(Color("DarkGreen").opacity(0.72))
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let wikiURL = detail.wikiURL, let url = URL(string: wikiURL) {
-                Link(destination: url) {
-                    HStack(spacing: 5) {
-                        Text("Mehr über diese Pflanze")
-                        Image(systemName: "chevron.down")
-                    }
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color("HTWGreen"))
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isDescriptionExpanded.toggle()
                 }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(isDescriptionExpanded ? "Weniger anzeigen" : "Mehr über diese Pflanze")
+                    Image(systemName: isDescriptionExpanded ? "chevron.up" : "chevron.down")
+                }
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Color("HTWGreen"))
             }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -340,21 +344,13 @@ struct DiscoverPlantDetailView: View {
                     .lineLimit(2)
             }
 
-            Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .bold))
-                .foregroundColor(Color("DarkGreen").opacity(0.45))
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func problemCard(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            plantImage
-                .frame(height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-
             Text(title)
                 .font(.system(size: 10, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
@@ -367,8 +363,8 @@ struct DiscoverPlantDetailView: View {
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(8)
-        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+        .padding(10)
+        .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
         .background(Color.white.opacity(0.78))
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
