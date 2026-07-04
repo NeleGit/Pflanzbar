@@ -11,6 +11,7 @@ import SwiftUI
 extension Notification.Name {
     static let switchToTab = Notification.Name("switchToTab")
     static let openManualSearch = Notification.Name("openManualSearch")
+    static let openManualAddPlant = Notification.Name("openManualAddPlant")
     static let dismissAllSheets = Notification.Name("dismissAllSheets")
 }
 

@@ -173,9 +173,9 @@ struct HomeView: View {
 
             // Add plant button
             Button {
-                NotificationCenter.default.post(name: .switchToTab, object: 2)
+                NotificationCenter.default.post(name: .switchToTab, object: 3)
                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                    NotificationCenter.default.post(name: .openManualSearch, object: nil)
+                    NotificationCenter.default.post(name: .openManualAddPlant, object: nil)
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 10) {
