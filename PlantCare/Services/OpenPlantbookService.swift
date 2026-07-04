@@ -11,6 +11,11 @@ import Foundation
 class OpenPlantbookService {
     private let baseURL = "https://open.plantbook.io/api/v1"
 
+    enum OpenPlantbookError: Error {
+        case invalidResponse
+        case requestFailed(statusCode: Int)
+    }
+
     // Cached token
     private var accessToken: String?
     private var tokenExpiry: Date?
@@ -30,7 +35,9 @@ class OpenPlantbookService {
         let body = "grant_type=client_credentials&client_id=\(APIKeys.plantbookClientId)&client_secret=\(APIKeys.plantbookClientSecret)"
         request.httpBody = body.data(using: .utf8)
 
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response)
+
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
 
         guard let token = json?["access_token"] as? String else {
@@ -45,21 +52,31 @@ class OpenPlantbookService {
 
     // Search for a plant by name
     func search(query: String) async throws -> [PlantbookSearchResult] {
-        let token = try await getToken()
-        let encoded = query.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? query
-        let url = URL(string: "\(baseURL)/plant/search?alias=\(encoded)&limit=10")!
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard trimmedQuery.count >= 3 else { return [] }
 
-        var request = URLRequest(url: url)
+        let token = try await getToken()
+        var components = URLComponents(string: "\(baseURL)/plant/search")!
+        components.queryItems = [
+            URLQueryItem(name: "alias", value: trimmedQuery),
+            URLQueryItem(name: "limit", value: "10")
+        ]
+
+        var request = URLRequest(url: components.url!)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response)
+
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let results = json?["results"] as? [[String: Any]] ?? []
 
-        return results.map { item in
-            PlantbookSearchResult(
-                pid: item["pid"] as? String ?? "",
-                displayName: item["display_pid"] as? String ?? ""
+        return results.compactMap { item in
+            guard let pid = item["pid"] as? String, !pid.isEmpty else { return nil }
+
+            return PlantbookSearchResult(
+                pid: pid,
+                displayName: item["display_pid"] as? String ?? pid
             )
         }
     }
@@ -73,7 +90,9 @@ class OpenPlantbookService {
         var request = URLRequest(url: url)
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
-        let (data, _) = try await URLSession.shared.data(for: request)
+        let (data, response) = try await URLSession.shared.data(for: request)
+        try validate(response: response)
+
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
 
         return (
@@ -89,5 +108,15 @@ class OpenPlantbookService {
             maxSoilEc: json["max_soil_ec"] as? Int ?? 0,
             imageURL: json["image_url"] as? String
         )
+    }
+
+    private func validate(response: URLResponse) throws {
+        guard let httpResponse = response as? HTTPURLResponse else {
+            throw OpenPlantbookError.invalidResponse
+        }
+
+        guard (200...299).contains(httpResponse.statusCode) else {
+            throw OpenPlantbookError.requestFailed(statusCode: httpResponse.statusCode)
+        }
     }
 }
