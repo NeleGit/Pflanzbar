@@ -45,7 +45,7 @@ struct DiscoverTip: Identifiable, Hashable {
         case "Gießen lernen - weniger nach Plan, mehr nach Gefühl":
             explicitNames = ["gießen lernen", "Gießen lernen", "Giessen lernen", "TipWatering"]
         case "Der richtige Standort für deine Pflanze":
-            explicitNames = ["richtiger standort für pflanzen", "Der richtige Standort", "TipLocation", "TipLight"]
+            explicitNames = ["richtiger standort für pflanzen", "richtiger standort für pflanzen", "Der richtige Standort", "TipLocation", "TipLight"]
         case "Erde, Topf und Umtopfen einfach erklärt":
             explicitNames = ["erde, topf umtopfen", "Erde Topf Umtopfen", "Umtopfen", "TipSoil"]
         case "Wie oft sollte ich gießen?":
@@ -55,17 +55,17 @@ struct DiscoverTip: Identifiable, Hashable {
         case "Der richtige Topf":
             explicitNames = ["richtiger topf", "Der richtige Topf", "TipPot"]
         case "Überwässern":
-            explicitNames = ["überwässern", "Überwässern", "Ueberwaessern", "TipOverwatering"]
+            explicitNames = ["überwässern", "überwässern", "Überwässern", "Ueberwaessern", "TipOverwatering"]
         case "Falscher Standort":
             explicitNames = ["falscher standort", "Falscher Standort", "TipWrongLocation"]
         case "Staub auf Blättern kann Pflanzen schwächen":
-            explicitNames = ["staub schwächt pflanzen", "staub auf blättern", "Staub auf Blättern", "Staub auf Blaettern", "TipDust"]
+            explicitNames = ["staub schwächt pflanzen", "staub auf blättern", "staub schwächt pflanzen", "staub auf blättern", "Staub auf Blättern", "Staub auf Blaettern", "TipDust"]
         case "Pflanzen wachsen nicht das ganze Jahr gleich stark":
             explicitNames = ["pflanzen wachsen nicht das ganze jahr gleich stark", "Pflanzen wachsen nicht das ganze Jahr gleich stark", "TipGrowth"]
         case "Luftfeuchtigkeit ist für viele Zimmerpflanzen wichtig":
             explicitNames = ["Luftfeuchtigkeit wichtig", "Luftfeuchtigkeit", "TipHumidity"]
         case "Dünger ist kein Ersatz für gute Pflege":
-            explicitNames = ["dünger ersatz pflege", "Dünger", "Duenger", "TipFertilizer"]
+            explicitNames = ["dünger ersatz pflege", "dünger ersatz pflege", "Dünger", "Duenger", "TipFertilizer"]
         case "Wasser sparen":
             explicitNames = ["wasser sparen", "Wasser sparen", "TipSaveWater"]
         case "Pflanzen vermehren statt neu kaufen":
@@ -79,13 +79,13 @@ struct DiscoverTip: Identifiable, Hashable {
         case "Schädlinge früh erkennen":
             explicitNames = ["keine chemischen pestizide", "Schädlinge früh erkennen", "Schaedlinge frueh erkennen", "TipPests"]
         case "Wurzelfäule vermeiden":
-            explicitNames = ["überwässern", "Wurzelfäule vermeiden", "Wurzelfaeule vermeiden", "TipRootRot"]
+            explicitNames = ["TipOverwatering", "überwässern", "überwässern", "Wurzelfäule vermeiden", "Wurzelfaeule vermeiden", "TipRootRot"]
         case "Dünger richtig dosieren":
-            explicitNames = ["dünger ersatz pflege", "Dünger richtig dosieren", "Duenger richtig dosieren", "TipFertilizerDose"]
+            explicitNames = ["TipFertilizer", "dünger ersatz pflege", "dünger ersatz pflege", "Dünger richtig dosieren", "Duenger richtig dosieren", "TipFertilizerDose"]
         case "Luftzug erkennen":
             explicitNames = ["falscher standort", "Luftzug erkennen", "TipDraft"]
         case "Umtopfen nach dem Kauf":
-            explicitNames = ["größerer Topf", "erde, topf umtopfen", "Umtopfen nach dem Kauf", "TipRepotAfterBuying"]
+            explicitNames = ["größerer Topf", "größerer Topf", "erde, topf umtopfen", "Umtopfen nach dem Kauf", "TipRepotAfterBuying"]
         case "Direkte Sonne richtig einschätzen":
             explicitNames = ["licht verstehen", "Direkte Sonne richtig einschätzen", "Direkte Sonne richtig einschaetzen", "TipDirectSun"]
         case "Zimmerpflanzen im Winter":
