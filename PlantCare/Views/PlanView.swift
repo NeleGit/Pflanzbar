@@ -280,6 +280,9 @@ struct PlanView: View {
         .sheet(isPresented: $showManualAddPlant) {
             ManualAddPlantView()
         }
+        .onReceive(NotificationCenter.default.publisher(for: .openManualAddPlant)) { _ in
+            showManualAddPlant = true
+        }
     }
 
     // MARK: - Header
