@@ -140,8 +140,13 @@ struct PlantbookSearchResultsView: View {
     }
 
     private func searchErrorMessage(for error: Error) -> String {
-        if case OpenPlantbookService.OpenPlantbookError.requestFailed(let statusCode) = error,
+        if case OpenPlantbookService.OpenPlantbookError.requestFailed(let statusCode, let retryAfter) = error,
            statusCode == 429 {
+            if let retryAfter {
+                let minutes = max(1, Int(ceil(retryAfter / 60)))
+                return "Die Pflanzensuche hat gerade zu viele Anfragen erhalten. Bitte versuche es in ca. \(minutes) Minuten noch einmal."
+            }
+
             return "Die Pflanzensuche hat gerade zu viele Anfragen erhalten. Bitte warte kurz und versuche es später noch einmal."
         }
 

@@ -16,17 +16,17 @@ class OpenPlantbookService {
 
     enum OpenPlantbookError: Error {
         case invalidResponse
-        case requestFailed(statusCode: Int)
+        case requestFailed(statusCode: Int, retryAfter: TimeInterval?)
     }
-
-    // Cached token
-    private var accessToken: String?
-    private var tokenExpiry: Date?
 
     // Get OAuth2 access token (cached until expiry)
     private func getToken() async throws -> String {
+        if let rateLimitError = await cache.rateLimitError() {
+            throw rateLimitError
+        }
+
         // Return cached token if still valid
-        if let token = accessToken, let expiry = tokenExpiry, Date() < expiry {
+        if let token = await cache.accessToken() {
             return token
         }
 
@@ -39,7 +39,7 @@ class OpenPlantbookService {
         request.httpBody = body.data(using: .utf8)
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response: response)
+        try await validate(data: data, response: response)
 
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
 
@@ -47,9 +47,9 @@ class OpenPlantbookService {
             throw URLError(.userAuthenticationRequired)
         }
 
-        // Cache token for 1 hour
-        accessToken = token
-        tokenExpiry = Date().addingTimeInterval(3600)
+        // Cache token slightly shorter than the API expiry to avoid unnecessary token requests.
+        let expiresIn = json?["expires_in"] as? TimeInterval ?? 3600
+        await cache.storeAccessToken(token, expiresIn: max(60, expiresIn - 60))
         return token
     }
 
@@ -57,6 +57,10 @@ class OpenPlantbookService {
     func search(query: String) async throws -> [PlantbookSearchResult] {
         let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmedQuery.count >= 3 else { return [] }
+
+        if let rateLimitError = await cache.rateLimitError() {
+            throw rateLimitError
+        }
 
         let cacheKey = normalizedCacheKey(trimmedQuery)
         if let cachedResults = await cache.searchResults(for: cacheKey) {
@@ -74,7 +78,7 @@ class OpenPlantbookService {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response: response)
+        try await validate(data: data, response: response)
 
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any]
         let results = json?["results"] as? [[String: Any]] ?? []
@@ -96,6 +100,10 @@ class OpenPlantbookService {
         let trimmedPID = pid.trimmingCharacters(in: .whitespacesAndNewlines)
         let cacheKey = normalizedCacheKey(trimmedPID)
 
+        if let rateLimitError = await cache.rateLimitError() {
+            throw rateLimitError
+        }
+
         if let cachedDetail = await cache.detail(for: cacheKey) {
             return cachedDetail
         }
@@ -108,7 +116,7 @@ class OpenPlantbookService {
         request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
 
         let (data, response) = try await URLSession.shared.data(for: request)
-        try validate(response: response)
+        try await validate(data: data, response: response)
 
         let json = try JSONSerialization.jsonObject(with: data) as? [String: Any] ?? [:]
         let detail: PlantDetail = (
@@ -133,14 +141,35 @@ class OpenPlantbookService {
         value.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
     }
 
-    private func validate(response: URLResponse) throws {
+    private func validate(data: Data, response: URLResponse) async throws {
         guard let httpResponse = response as? HTTPURLResponse else {
             throw OpenPlantbookError.invalidResponse
         }
 
         guard (200...299).contains(httpResponse.statusCode) else {
-            throw OpenPlantbookError.requestFailed(statusCode: httpResponse.statusCode)
+            let retryAfter = retryAfterSeconds(from: data)
+            if httpResponse.statusCode == 429, let retryAfter {
+                await cache.storeRateLimit(until: Date().addingTimeInterval(retryAfter))
+            }
+            throw OpenPlantbookError.requestFailed(statusCode: httpResponse.statusCode, retryAfter: retryAfter)
         }
+    }
+
+    private func retryAfterSeconds(from data: Data) -> TimeInterval? {
+        guard let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let errors = json["errors"] as? [[String: Any]],
+              let detail = errors.first?["detail"] as? String else {
+            return nil
+        }
+
+        let pattern = #"Expected available in ([0-9]+) seconds"#
+        guard let regex = try? NSRegularExpression(pattern: pattern),
+              let match = regex.firstMatch(in: detail, range: NSRange(detail.startIndex..., in: detail)),
+              let range = Range(match.range(at: 1), in: detail) else {
+            return nil
+        }
+
+        return TimeInterval(detail[range])
     }
 }
 
@@ -149,8 +178,39 @@ private actor OpenPlantbookCache {
 
     private let searchCacheDuration: TimeInterval = 30 * 60
     private let detailCacheDuration: TimeInterval = 24 * 60 * 60
+    private var token: (value: String, expiry: Date)?
+    private var rateLimitedUntil: Date?
     private var searchCache: [String: (value: [PlantbookSearchResult], storedAt: Date)] = [:]
     private var detailCache: [String: (value: OpenPlantbookService.PlantDetail, storedAt: Date)] = [:]
+
+    func accessToken() -> String? {
+        guard let token, Date() < token.expiry else {
+            self.token = nil
+            return nil
+        }
+
+        return token.value
+    }
+
+    func storeAccessToken(_ token: String, expiresIn: TimeInterval) {
+        self.token = (value: token, expiry: Date().addingTimeInterval(expiresIn))
+    }
+
+    func rateLimitError() -> OpenPlantbookService.OpenPlantbookError? {
+        guard let rateLimitedUntil else { return nil }
+
+        let remainingSeconds = rateLimitedUntil.timeIntervalSinceNow
+        guard remainingSeconds > 0 else {
+            self.rateLimitedUntil = nil
+            return nil
+        }
+
+        return .requestFailed(statusCode: 429, retryAfter: remainingSeconds)
+    }
+
+    func storeRateLimit(until date: Date) {
+        rateLimitedUntil = date
+    }
 
     func searchResults(for key: String) -> [PlantbookSearchResult]? {
         guard let cachedValue = searchCache[key] else { return nil }
