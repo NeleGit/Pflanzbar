@@ -75,7 +75,7 @@ struct JungleView: View {
                     }
                 }
                 .padding(.horizontal, 20)
-                .padding(.top, 54)
+                .padding(.top, 20)
                 .padding(.bottom, 118)
             }
             .background(BackgroundView())
@@ -132,7 +132,7 @@ struct JungleView: View {
                 HStack(spacing: 8) {
                     Text("Entdecken")
                         .font(.system(size: 34, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(Color("DarkGreen"))
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
 

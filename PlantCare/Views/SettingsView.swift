@@ -29,7 +29,9 @@ struct SettingsView: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-            VStack(alignment: .leading, spacing: 24) {
+                VStack(alignment: .leading, spacing: 24) {
+                    headerSection
+
                 // Section 1: Notifications
                 VStack(alignment: .leading, spacing: 12) {
                     Text("Benachrichtigungen")
@@ -242,7 +244,7 @@ struct SettingsView: View {
 
             }
             .padding(.horizontal, 20)
-            .padding(.top, 120)
+            .padding(.top, 20)
             .padding(.bottom, 100)
         }
         .background(BackgroundView())
@@ -251,6 +253,15 @@ struct SettingsView: View {
             checkPermissions()
         }
         }
+    }
+
+    private var headerSection: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text("Einstellungen")
+                .font(.system(size: 32, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     // Permission row with icon, title, and status
