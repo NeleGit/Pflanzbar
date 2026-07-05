@@ -15,7 +15,10 @@ struct JungleView: View {
     @Query(sort: \WishlistPlantItem.addedAt, order: .reverse) private var wishlistItems: [WishlistPlantItem]
 
     @State private var selectedSection: DiscoverSection = .all
-    @State private var searchText: String = ""
+    @State private var allPlantSearchText: String = ""
+    @State private var wishlistSearchText: String = ""
+    @State private var wishlistPlantbookSearchMatches: Set<String> = []
+    @State private var isSearchingWishlistPlantbook: Bool = false
     @State private var showsAllRecommendedPlants: Bool = false
     @State private var selectedCategoryTitle: String?
     @State private var selectedTipTopic: String = "Alle Themen"
@@ -39,7 +42,7 @@ struct JungleView: View {
     private let discoverTips = DiscoverTip.sampleTips
 
     private var filteredRecommendedPlants: [DiscoverPlant] {
-        let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSearch = allPlantSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedSearch.isEmpty else { return recommendedPlants }
 
         return recommendedPlants.filter { plant in
@@ -49,13 +52,22 @@ struct JungleView: View {
         }
     }
 
+    private var allPlantSearchQuery: String {
+        allPlantSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var wishlistSearchQuery: String {
+        wishlistSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var filteredWishlistItems: [WishlistPlantItem] {
-        let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedSearch.isEmpty else { return wishlistItems }
+        guard !wishlistSearchQuery.isEmpty else { return wishlistItems }
 
         return wishlistItems.filter { item in
-            item.plantName.localizedCaseInsensitiveContains(trimmedSearch)
-                || item.scientificName.localizedCaseInsensitiveContains(trimmedSearch)
+            item.plantName.localizedCaseInsensitiveContains(wishlistSearchQuery)
+                || item.scientificName.localizedCaseInsensitiveContains(wishlistSearchQuery)
+                || wishlistPlantbookSearchMatches.contains(normalizedPlantSearchKey(item.plantName))
+                || wishlistPlantbookSearchMatches.contains(normalizedPlantSearchKey(item.scientificName))
         }
     }
 
@@ -206,21 +218,13 @@ struct JungleView: View {
         .padding(.top, 18)
     }
 
-    private var searchPlaceholder: String {
-        switch selectedSection {
-        case .all: return "Pflanzen suchen..."
-        case .wishlist: return "Wunschliste durchsuchen..."
-        case .tips: return "Tipps durchsuchen..."
-        }
-    }
-
-    private var searchField: some View {
+    private func searchField(placeholder: String, text: Binding<String>) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundColor(Color("DarkGreen").opacity(0.45))
 
-            TextField(searchPlaceholder, text: $searchText)
+            TextField(placeholder, text: text)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundColor(Color("DarkGreen"))
                 .textInputAutocapitalization(.never)
@@ -233,7 +237,7 @@ struct JungleView: View {
 
     private var wishlistContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            searchField
+            searchField(placeholder: "Wunschliste durchsuchen...", text: $wishlistSearchText)
 
             HStack(spacing: 8) {
                 Image(systemName: "heart.fill")
@@ -243,6 +247,12 @@ struct JungleView: View {
                 Text("Deine Wunschliste")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
+
+                if isSearchingWishlistPlantbook {
+                    ProgressView()
+                        .scaleEffect(0.78)
+                        .tint(Color("HTWGreen"))
+                }
             }
 
             if filteredWishlistItems.isEmpty {
@@ -263,6 +273,56 @@ struct JungleView: View {
             }
 
             discoverMoreCard
+        }
+        .task(id: wishlistSearchQuery) {
+            await updateWishlistPlantbookSearchMatches(for: wishlistSearchQuery)
+        }
+    }
+
+    private func normalizedPlantSearchKey(_ value: String) -> String {
+        value
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func updateWishlistPlantbookSearchMatches(for query: String) async {
+        guard selectedSection == .wishlist else { return }
+
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedQuery.isEmpty else {
+            await MainActor.run {
+                wishlistPlantbookSearchMatches = []
+                isSearchingWishlistPlantbook = false
+            }
+            return
+        }
+
+        await MainActor.run {
+            isSearchingWishlistPlantbook = true
+        }
+
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+
+        do {
+            let results = try await plantbookService.search(query: trimmedQuery)
+            guard !Task.isCancelled else { return }
+
+            let matches = Set(results.flatMap { result in
+                [normalizedPlantSearchKey(result.pid), normalizedPlantSearchKey(result.displayName)]
+            })
+
+            await MainActor.run {
+                wishlistPlantbookSearchMatches = matches
+                isSearchingWishlistPlantbook = false
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+
+            await MainActor.run {
+                wishlistPlantbookSearchMatches = []
+                isSearchingWishlistPlantbook = false
+            }
         }
     }
 
@@ -364,60 +424,69 @@ struct JungleView: View {
                 allRecommendedPlantsGrid
             } else {
                 VStack(alignment: .leading, spacing: 22) {
-                    searchField
+                    searchField(placeholder: "Pflanzen suchen...", text: $allPlantSearchText)
 
-                    discoverSectionHeader(title: "Für dich empfohlen", actionTitle: "Alle anzeigen") {
-                        showsAllRecommendedPlants = true
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 14) {
-                            ForEach(filteredRecommendedPlants) { plant in
-                                recommendedPlantCard(for: plant, width: 166)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .padding(.trailing, -20)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Beliebte Kategorien")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(Color("DarkGreen"))
-
-                        HStack(spacing: 10) {
-                            ForEach(discoverCategories) { category in
-                                Button {
-                                    selectedCategoryTitle = category.title
-                                    showsAllRecommendedPlants = false
-                                } label: {
-                                    DiscoverCategoryCard(category: category)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        discoverSectionHeader(title: "Tipps & Tricks", actionTitle: "Alle anzeigen") {
-                            selectedSection = .tips
+                    if allPlantSearchQuery.isEmpty {
+                        discoverSectionHeader(title: "Für dich empfohlen", actionTitle: "Alle anzeigen") {
+                            showsAllRecommendedPlants = true
                         }
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 12) {
-                                ForEach(discoverTips.prefix(4)) { tip in
-                                    Button {
-                                        selectedTipArticle = tip
-                                    } label: {
-                                        DiscoverTipCard(tip: tip)
-                                            .frame(width: 250)
-                                    }
-                                    .buttonStyle(.plain)
+                            LazyHStack(spacing: 14) {
+                                ForEach(filteredRecommendedPlants) { plant in
+                                    recommendedPlantCard(for: plant, width: 166)
                                 }
                             }
                             .padding(.vertical, 2)
                         }
                         .padding(.trailing, -20)
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Beliebte Kategorien")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(Color("DarkGreen"))
+
+                            HStack(spacing: 10) {
+                                ForEach(discoverCategories) { category in
+                                    Button {
+                                        selectedCategoryTitle = category.title
+                                        showsAllRecommendedPlants = false
+                                    } label: {
+                                        DiscoverCategoryCard(category: category)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            discoverSectionHeader(title: "Tipps & Tricks", actionTitle: "Alle anzeigen") {
+                                selectedSection = .tips
+                            }
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 12) {
+                                    ForEach(discoverTips.prefix(4)) { tip in
+                                        Button {
+                                            selectedTipArticle = tip
+                                        } label: {
+                                            DiscoverTipCard(tip: tip)
+                                                .frame(width: 250)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.vertical, 2)
+                            }
+                            .padding(.trailing, -20)
+                        }
+                    } else {
+                        PlantbookSearchResultsView(
+                            query: allPlantSearchQuery,
+                            wishlistItems: wishlistItems,
+                            onToggleWishlist: togglePlantbookResultWishlist,
+                            onOpenDetail: loadPlantbookResultDetail
+                        )
                     }
                 }
             }
@@ -599,6 +668,25 @@ struct JungleView: View {
         modelContext.insert(wishlistItem)
     }
 
+    private func togglePlantbookResultWishlist(_ result: PlantbookSearchResult, imageURL: String?) {
+        if let existingItem = wishlistItems.first(where: { item in
+            item.scientificName.caseInsensitiveCompare(result.pid) == .orderedSame
+                || item.plantName.caseInsensitiveCompare(result.displayName) == .orderedSame
+        }) {
+            modelContext.delete(existingItem)
+            return
+        }
+
+        let wishlistItem = WishlistPlantItem(
+            plantName: result.displayName,
+            scientificName: result.pid,
+            imageURL: imageURL,
+            plantDescription: "Pflanze aus der Open Plantbook Suche.",
+            wikiURL: nil
+        )
+        modelContext.insert(wishlistItem)
+    }
+
     private func preloadVisibleRecommendedPlantImages() async {
         await withTaskGroup(of: Void.self) { group in
             for plant in filteredRecommendedPlants.prefix(8) {
@@ -662,6 +750,58 @@ struct JungleView: View {
             description: item.plantDescription,
             wikiURL: item.wikiURL
         )
+    }
+
+    private func loadPlantbookResultDetail(_ result: PlantbookSearchResult, imageURL: String?) {
+        guard !isLoadingPlantDetail else { return }
+
+        isLoadingPlantDetail = true
+
+        Task {
+            var detail = DiscoverPlantDetail(
+                plantName: result.displayName,
+                scientificName: result.pid,
+                imageURL: imageURL,
+                description: "Pflanze aus der Open Plantbook Suche.",
+                wikiURL: nil,
+                minLux: nil,
+                maxLux: nil,
+                minTemp: nil,
+                maxTemp: nil,
+                minHumidity: nil,
+                maxHumidity: nil,
+                maxSoilMoist: nil
+            )
+
+            if let careDetail = try? await plantbookService.getDetail(pid: result.pid) {
+                detail = detail.withPlantbookData(
+                    plantName: result.displayName,
+                    scientificName: result.pid,
+                    imageURL: careDetail.imageURL ?? imageURL,
+                    minLux: careDetail.minLux,
+                    maxLux: careDetail.maxLux,
+                    minTemp: careDetail.minTemp,
+                    maxTemp: careDetail.maxTemp,
+                    minHumidity: careDetail.minHumid,
+                    maxHumidity: careDetail.maxHumid,
+                    maxSoilMoist: careDetail.maxSoil
+                )
+            }
+
+            if let wikiResult = (try? await wikipediaService.search(query: result.displayName))?.first,
+               let wikiDetail = try? await wikipediaService.getDetail(pageId: wikiResult.pageId) {
+                detail = detail.withWikipediaData(
+                    description: wikiDetail.extract.isEmpty ? detail.description : wikiDetail.extract,
+                    imageURL: detail.imageURL ?? wikiDetail.imageURL,
+                    wikiURL: "https://en.wikipedia.org/?curid=\(wikiResult.pageId)"
+                )
+            }
+
+            await MainActor.run {
+                selectedPlantDetail = detail
+                isLoadingPlantDetail = false
+            }
+        }
     }
 
     private func loadPlantDetail(
