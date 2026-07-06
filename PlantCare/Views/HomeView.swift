@@ -74,12 +74,12 @@ struct HomeView: View {
     private var topBar: some View {
         HStack(alignment: .center) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("PlantCare")
+                Text("Pflanzbar")
                     .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(.white.opacity(0.78))
+                    .foregroundColor(Color("DarkGreen").opacity(0.78))
                 Text(greetingText)
                     .font(.system(size: 32, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Color("DarkGreen"))
             }
             Spacer()
             Button {

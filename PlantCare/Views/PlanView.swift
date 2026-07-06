@@ -292,10 +292,10 @@ struct PlanView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text("Meine Pflanzen")
                     .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Color("DarkGreen"))
                 Text("Hier sind alle deine Pflanzen auf einen Blick.")
                     .font(.system(size: 14, weight: .medium))
-                    .foregroundColor(.white.opacity(0.7))
+                    .foregroundColor(Color("DarkGreen").opacity(0.7))
             }
             Spacer()
 
