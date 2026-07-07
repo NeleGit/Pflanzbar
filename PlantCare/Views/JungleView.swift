@@ -11,6 +11,7 @@ import SwiftUI
 // Discover screen: plant inspiration and wishlist
 struct JungleView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
     @Query(sort: \WishlistPlantItem.addedAt, order: .reverse) private var wishlistItems: [WishlistPlantItem]
     @Query private var collectionItems: [CollectionPlantItem]
 
@@ -147,20 +148,6 @@ struct JungleView: View {
             }
 
             Spacer()
-
-            Button {
-                selectedSection = .wishlist
-            } label: {
-                Image(systemName: "magnifyingglass")
-                    .font(.system(size: 22, weight: .semibold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 50, height: 50)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
-                    .shadow(color: Color("DarkGreen").opacity(0.08), radius: 10, x: 0, y: 6)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Suche öffnen")
         }
     }
 
@@ -296,26 +283,31 @@ struct JungleView: View {
     }
 
     private var discoverMoreCard: some View {
-        Button {
+        let isDarkMode = colorScheme == .dark
+        let titleColor = isDarkMode ? Color.white.opacity(0.94) : Color("DarkGreen")
+        let subtitleColor = isDarkMode ? Color.white.opacity(0.66) : Color("DarkGreen").opacity(0.68)
+        let accentColor = Color("HTWGreen")
+
+        return Button {
             selectedSection = .all
         } label: {
             HStack(spacing: 16) {
                 Circle()
-                    .stroke(Color.white.opacity(0.42), style: StrokeStyle(lineWidth: 1.2, dash: [5, 5]))
+                    .stroke(accentColor.opacity(isDarkMode ? 0.56 : 0.62), style: StrokeStyle(lineWidth: 1.2, dash: [5, 5]))
                     .frame(width: 54, height: 54)
                     .overlay {
                         Image(systemName: "plus")
                             .font(.system(size: 24, weight: .medium))
-                            .foregroundColor(.white)
+                            .foregroundColor(accentColor)
                     }
 
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Weitere Pflanzen entdecken")
                         .font(.system(size: 17, weight: .bold))
-                        .foregroundColor(.white)
+                        .foregroundColor(titleColor)
                     Text("Finde neue Favoriten für deine Wunschliste.")
                         .font(.system(size: 14, weight: .medium))
-                        .foregroundColor(.white.opacity(0.78))
+                        .foregroundColor(subtitleColor)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -323,23 +315,27 @@ struct JungleView: View {
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 20, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(accentColor)
             }
             .padding(18)
-            .background(
+            .background {
                 ZStack(alignment: .trailing) {
-                    LinearGradient(
-                        colors: [Color("HTWGreen"), Color("DarkGreen")],
-                        startPoint: .leading,
-                        endPoint: .trailing
-                    )
+                    if isDarkMode {
+                        Color(red: 0.13, green: 0.18, blue: 0.16)
+                    } else {
+                        LinearGradient(
+                            colors: [Color("HTWGreen").opacity(0.18), Color.white.opacity(0.9)],
+                            startPoint: .leading,
+                            endPoint: .trailing
+                        )
+                    }
 
                     Image(systemName: "leaf.fill")
                         .font(.system(size: 120, weight: .bold))
-                        .foregroundColor(.white.opacity(0.08))
+                        .foregroundColor(accentColor.opacity(isDarkMode ? 0.10 : 0.16))
                         .offset(x: 8, y: -10)
                 }
-            )
+            }
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
         .buttonStyle(.plain)
@@ -432,12 +428,7 @@ struct JungleView: View {
         VStack(alignment: .leading, spacing: 16) {
             HStack(spacing: 10) {
                 Button(action: onBack) {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .frame(width: 34, height: 34)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
+                    BackCircleButton(size: 34, fontSize: 14)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("Zurück zur Übersicht")
@@ -717,12 +708,7 @@ struct JungleView: View {
                     showsMythTips = false
                     expandedMythIDs.removeAll()
                 } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.system(size: 14, weight: .bold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .frame(width: 34, height: 34)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
+                    BackCircleButton(size: 34, fontSize: 14)
                 }
                 .buttonStyle(.plain)
 
@@ -1475,8 +1461,47 @@ private struct MythTipCard: View {
     }
 }
 
+private struct BackCircleButton: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var size: CGFloat = 42
+    var fontSize: CGFloat = 18
+
+    private var iconColor: Color {
+        colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen")
+    }
+
+    private var backgroundColor: Color {
+        colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.86)
+    }
+
+    var body: some View {
+        Image(systemName: "chevron.left")
+            .font(.system(size: fontSize, weight: .bold))
+            .foregroundColor(iconColor)
+            .frame(width: size, height: size)
+            .background(backgroundColor)
+            .clipShape(Circle())
+            .shadow(color: Color("DarkGreen").opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 8, x: 0, y: 4)
+    }
+}
+
 private struct TipCategoryCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let category: DiscoverTipCategory
+
+    private var titleColor: Color {
+        colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen")
+    }
+
+    private var subtitleColor: Color {
+        colorScheme == .dark ? .white.opacity(0.62) : Color("DarkGreen").opacity(0.48)
+    }
+
+    private var cardBackground: Color {
+        colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.86)
+    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -1484,7 +1509,7 @@ private struct TipCategoryCard: View {
                 .font(.system(size: 17, weight: .bold))
                 .foregroundColor(category.accent)
                 .frame(width: 34, height: 34)
-                .background(category.accent.opacity(0.12))
+                .background(category.accent.opacity(colorScheme == .dark ? 0.22 : 0.12))
                 .clipShape(Circle())
 
             Spacer(minLength: 2)
@@ -1492,27 +1517,33 @@ private struct TipCategoryCard: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(category.title)
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(titleColor)
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
                 Text(category.subtitle)
                     .font(.system(size: 10, weight: .semibold))
-                    .foregroundColor(Color("DarkGreen").opacity(0.48))
+                    .foregroundColor(subtitleColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.78)
             }
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
-        .background(Color.white.opacity(0.86))
+        .background(cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-        .shadow(color: Color("DarkGreen").opacity(0.05), radius: 8, x: 0, y: 4)
+        .shadow(color: Color("DarkGreen").opacity(colorScheme == .dark ? 0.16 : 0.05), radius: 8, x: 0, y: 4)
     }
 }
 
 private struct FeaturedTipCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let tip: DiscoverTip
+
+    private var actionColor: Color {
+        colorScheme == .dark ? .white.opacity(0.86) : Color("HTWGreen")
+    }
 
     var body: some View {
         HStack(spacing: 0) {
@@ -1538,7 +1569,7 @@ private struct FeaturedTipCard: View {
                     Image(systemName: "arrow.right")
                 }
                 .font(.system(size: 13, weight: .bold))
-                .foregroundColor(Color("HTWGreen"))
+                .foregroundColor(actionColor)
                 .padding(.top, 2)
             }
             .padding(16)
@@ -1634,7 +1665,13 @@ private struct TipListCard: View {
 }
 
 private struct DiscoverTipCard: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let tip: DiscoverTip
+
+    private var actionColor: Color {
+        colorScheme == .dark ? .white.opacity(0.86) : Color("HTWGreen")
+    }
 
     var body: some View {
         HStack(spacing: 10) {
@@ -1664,7 +1701,7 @@ private struct DiscoverTipCard: View {
                     Image(systemName: "arrow.right")
                 }
                 .font(.system(size: 10, weight: .bold))
-                .foregroundColor(Color("HTWGreen"))
+                .foregroundColor(actionColor)
             }
         }
         .padding(10)
@@ -1875,12 +1912,7 @@ private struct PlantQuizView: View {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 16, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.82))
-                    .clipShape(Circle())
+                BackCircleButton(size: 42, fontSize: 16)
             }
             .buttonStyle(.plain)
 
@@ -1964,8 +1996,6 @@ private struct PlantQuizView: View {
 private struct TipFilterDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var selectedTipArticle: DiscoverTip?
-    @State private var isBackSwipeActive = false
-
     let title: String
     let tips: [DiscoverTip]
 
@@ -1981,7 +2011,6 @@ private struct TipFilterDetailView: View {
                 VStack(spacing: 12) {
                     ForEach(tips) { tip in
                         Button {
-                            guard !isBackSwipeActive else { return }
                             selectedTipArticle = tip
                         } label: {
                             TipListCard(tip: tip)
@@ -2002,19 +2031,11 @@ private struct TipFilterDetailView: View {
                 selectedTipArticle = nil
             }
         }
-        .highPriorityGesture(
-            DragGesture(minimumDistance: 16)
-                .onChanged { value in
-                    guard selectedTipArticle == nil else { return }
-                    let isHorizontalSwipe = value.translation.width > 24 && abs(value.translation.height) < 36
-                    if isHorizontalSwipe {
-                        isBackSwipeActive = true
-                    }
-                }
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 30)
                 .onEnded { value in
-                    defer { isBackSwipeActive = false }
                     guard selectedTipArticle == nil,
-                          isBackSwipeActive,
+                          value.startLocation.x < 70,
                           value.translation.width > 80,
                           abs(value.translation.height) < 60 else { return }
                     dismiss()
@@ -2027,13 +2048,7 @@ private struct TipFilterDetailView: View {
             Button {
                 dismiss()
             } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.82))
-                    .clipShape(Circle())
-                    .shadow(color: Color("DarkGreen").opacity(0.08), radius: 8, x: 0, y: 4)
+                BackCircleButton()
             }
             .buttonStyle(.plain)
 
@@ -2055,8 +2070,26 @@ private struct TipFilterDetailView: View {
 }
 
 private struct TipArticleDetailView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let tip: DiscoverTip
     let onClose: () -> Void
+
+    private var helpfulTitleColor: Color {
+        colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen")
+    }
+
+    private var helpfulButtonForeground: Color {
+        colorScheme == .dark ? .white.opacity(0.88) : Color("DarkGreen").opacity(0.72)
+    }
+
+    private var helpfulButtonBackground: Color {
+        colorScheme == .dark ? Color("DarkGreen").opacity(0.34) : .white.opacity(0.86)
+    }
+
+    private var helpfulButtonStroke: Color {
+        colorScheme == .dark ? .white.opacity(0.08) : Color("DarkGreen").opacity(0.12)
+    }
 
     var body: some View {
         ScrollView(showsIndicators: false) {
@@ -2130,35 +2163,19 @@ private struct TipArticleDetailView: View {
     }
 
     private var articleHeader: some View {
-        ZStack(alignment: .topLeading) {
-            Color("DarkGreen")
-                .opacity(0.16)
-                .frame(height: 96)
-                .clipShape(
-                    UnevenRoundedRectangle(
-                        topLeadingRadius: 0,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 42,
-                        topTrailingRadius: 0,
-                        style: .continuous
-                    )
-                )
-
+        HStack {
             Button {
                 onClose()
             } label: {
-                Image(systemName: "chevron.left")
-                    .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.86))
-                    .clipShape(Circle())
-                    .shadow(color: Color("DarkGreen").opacity(0.08), radius: 8, x: 0, y: 4)
+                BackCircleButton()
             }
             .buttonStyle(.plain)
-            .padding(.top, 52)
-            .padding(.leading, 18)
+
+            Spacer()
         }
+        .padding(.horizontal, 18)
+        .padding(.top, 52)
+        .padding(.bottom, 12)
     }
 
     private var categoryLabel: some View {
@@ -2208,7 +2225,7 @@ private struct TipArticleDetailView: View {
         VStack(spacing: 14) {
             Text("War das hilfreich?")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
+                .foregroundColor(helpfulTitleColor)
 
             HStack(spacing: 12) {
                 helpfulButton(title: "Ja", icon: "heart")
@@ -2230,14 +2247,14 @@ private struct TipArticleDetailView: View {
             Text(title)
         }
         .font(.system(size: 14, weight: .bold))
-        .foregroundColor(Color("DarkGreen").opacity(0.72))
+        .foregroundColor(helpfulButtonForeground)
         .padding(.horizontal, 22)
         .padding(.vertical, 10)
-        .background(Color.white.opacity(0.86))
+        .background(helpfulButtonBackground)
         .clipShape(Capsule())
         .overlay {
             Capsule()
-                .stroke(Color("DarkGreen").opacity(0.12), lineWidth: 1)
+                .stroke(helpfulButtonStroke, lineWidth: 1)
         }
     }
 }
