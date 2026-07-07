@@ -12,20 +12,24 @@ import SwiftUI
 struct JungleView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
+    @EnvironmentObject private var plantStorage: PlantStorageService
     @Query(sort: \WishlistPlantItem.addedAt, order: .reverse) private var wishlistItems: [WishlistPlantItem]
-    @Query private var collectionItems: [CollectionPlantItem]
 
     @State private var selectedSection: DiscoverSection = .all
-    @State private var searchText: String = ""
+    @State private var allPlantSearchText: String = ""
+    @State private var wishlistSearchText: String = ""
+    @State private var wishlistPlantbookSearchMatches: Set<String> = []
+    @State private var isSearchingWishlistPlantbook: Bool = false
     @State private var showsAllRecommendedPlants: Bool = false
     @State private var selectedCategoryTitle: String?
     @State private var selectedTipTopic: String = "Alle Themen"
     @State private var selectedTipFilter: TipFilterSelection?
     @State private var showsPlantQuiz = false
     @State private var showsMythTips: Bool = false
-    @State private var expandedMythIDs: Set<String> = []
     @State private var selectedTipArticle: DiscoverTip?
     @State private var selectedPlantDetail: DiscoverPlantDetail?
+    @State private var wishlistItemForCollection: WishlistPlantItem?
+    @State private var showsWishlistAddPlant: Bool = false
     @State private var isLoadingPlantDetail: Bool = false
     @State private var showPlantDetailError: Bool = false
     @State private var plantDetailErrorMessage: String = ""
@@ -39,7 +43,7 @@ struct JungleView: View {
     private let discoverTips = DiscoverTip.sampleTips
 
     private var filteredRecommendedPlants: [DiscoverPlant] {
-        let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedSearch = allPlantSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedSearch.isEmpty else { return recommendedPlants }
 
         return recommendedPlants.filter { plant in
@@ -49,13 +53,22 @@ struct JungleView: View {
         }
     }
 
+    private var allPlantSearchQuery: String {
+        allPlantSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private var wishlistSearchQuery: String {
+        wishlistSearchText.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
     private var filteredWishlistItems: [WishlistPlantItem] {
-        let trimmedSearch = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmedSearch.isEmpty else { return wishlistItems }
+        guard !wishlistSearchQuery.isEmpty else { return wishlistItems }
 
         return wishlistItems.filter { item in
-            item.plantName.localizedCaseInsensitiveContains(trimmedSearch)
-                || item.scientificName.localizedCaseInsensitiveContains(trimmedSearch)
+            item.plantName.localizedCaseInsensitiveContains(wishlistSearchQuery)
+                || item.scientificName.localizedCaseInsensitiveContains(wishlistSearchQuery)
+                || wishlistPlantbookSearchMatches.contains(normalizedPlantSearchKey(item.plantName))
+                || wishlistPlantbookSearchMatches.contains(normalizedPlantSearchKey(item.scientificName))
         }
     }
 
@@ -90,6 +103,29 @@ struct JungleView: View {
             }
             .navigationDestination(item: $selectedTipFilter) { filter in
                 TipFilterDetailView(title: filter.title, tips: tips(for: filter.title))
+            }
+            .navigationDestination(isPresented: $showsMythTips) {
+                MythTipsDetailView()
+            }
+            .navigationDestination(isPresented: $showsWishlistAddPlant) {
+                if let item = wishlistItemForCollection {
+                    AddPlantView(
+                        plantName: item.plantName,
+                        scientificName: item.scientificName,
+                        imageURL: item.imageURL ?? recommendedPlantImageURLs[item.scientificName],
+                        storage: plantStorage,
+                        dismissAfterSave: true,
+                        onSaveComplete: {
+                            modelContext.delete(item)
+                            selectedSection = .wishlist
+                        }
+                    )
+                }
+            }
+            .onChange(of: showsWishlistAddPlant) { _, isPresented in
+                if !isPresented {
+                    wishlistItemForCollection = nil
+                }
             }
             .navigationDestination(isPresented: $showsPlantQuiz) {
                 PlantQuizView()
@@ -183,21 +219,13 @@ struct JungleView: View {
         .padding(.top, 18)
     }
 
-    private var searchPlaceholder: String {
-        switch selectedSection {
-        case .all: return "Pflanzen suchen..."
-        case .wishlist: return "Wunschliste durchsuchen..."
-        case .tips: return "Tipps durchsuchen..."
-        }
-    }
-
-    private var searchField: some View {
+    private func searchField(placeholder: String, text: Binding<String>) -> some View {
         HStack(spacing: 10) {
             Image(systemName: "magnifyingglass")
                 .font(.system(size: 17, weight: .medium))
                 .foregroundColor(Color("DarkGreen").opacity(0.45))
 
-            TextField(searchPlaceholder, text: $searchText)
+            TextField(placeholder, text: text)
                 .font(.system(size: 16, weight: .medium))
                 .foregroundColor(Color("DarkGreen"))
                 .textInputAutocapitalization(.never)
@@ -210,7 +238,7 @@ struct JungleView: View {
 
     private var wishlistContent: some View {
         VStack(alignment: .leading, spacing: 18) {
-            searchField
+            searchField(placeholder: "Wunschliste durchsuchen...", text: $wishlistSearchText)
 
             HStack(spacing: 8) {
                 Image(systemName: "heart.fill")
@@ -220,6 +248,12 @@ struct JungleView: View {
                 Text("Deine Wunschliste")
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(Color("DarkGreen"))
+
+                if isSearchingWishlistPlantbook {
+                    ProgressView()
+                        .scaleEffect(0.78)
+                        .tint(Color("HTWGreen"))
+                }
             }
 
             if filteredWishlistItems.isEmpty {
@@ -229,6 +263,7 @@ struct JungleView: View {
                     ForEach(filteredWishlistItems) { item in
                         WishlistPlantCard(
                             item: item,
+                            onOpenDetail: { loadWishlistPlantDetail(for: item) },
                             onDelete: { deleteFromWishlist(item) },
                             onMoveToCollection: { moveToCollection(item) }
                         )
@@ -239,6 +274,56 @@ struct JungleView: View {
             }
 
             discoverMoreCard
+        }
+        .task(id: wishlistSearchQuery) {
+            await updateWishlistPlantbookSearchMatches(for: wishlistSearchQuery)
+        }
+    }
+
+    private func normalizedPlantSearchKey(_ value: String) -> String {
+        value
+            .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: .current)
+            .filter { $0.isLetter || $0.isNumber }
+    }
+
+    private func updateWishlistPlantbookSearchMatches(for query: String) async {
+        guard selectedSection == .wishlist else { return }
+
+        let trimmedQuery = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmedQuery.isEmpty else {
+            await MainActor.run {
+                wishlistPlantbookSearchMatches = []
+                isSearchingWishlistPlantbook = false
+            }
+            return
+        }
+
+        await MainActor.run {
+            isSearchingWishlistPlantbook = true
+        }
+
+        try? await Task.sleep(for: .milliseconds(350))
+        guard !Task.isCancelled else { return }
+
+        do {
+            let results = try await plantbookService.search(query: trimmedQuery)
+            guard !Task.isCancelled else { return }
+
+            let matches = Set(results.flatMap { result in
+                [normalizedPlantSearchKey(result.pid), normalizedPlantSearchKey(result.displayName)]
+            })
+
+            await MainActor.run {
+                wishlistPlantbookSearchMatches = matches
+                isSearchingWishlistPlantbook = false
+            }
+        } catch {
+            guard !Task.isCancelled else { return }
+
+            await MainActor.run {
+                wishlistPlantbookSearchMatches = []
+                isSearchingWishlistPlantbook = false
+            }
         }
     }
 
@@ -277,7 +362,7 @@ struct JungleView: View {
 
             HStack(spacing: 12) {
                 WishlistSummaryCard(title: "Wunschliste", icon: "heart.fill", count: wishlistItems.count)
-                WishlistSummaryCard(title: "Sammlung", icon: "camera.macro", count: collectionItems.count)
+                WishlistSummaryCard(title: "Sammlung", icon: "camera.macro", count: plantStorage.plants.count)
             }
         }
     }
@@ -349,60 +434,69 @@ struct JungleView: View {
                 allRecommendedPlantsGrid
             } else {
                 VStack(alignment: .leading, spacing: 22) {
-                    searchField
+                    searchField(placeholder: "Pflanzen suchen...", text: $allPlantSearchText)
 
-                    discoverSectionHeader(title: "Für dich empfohlen", actionTitle: "Alle anzeigen") {
-                        showsAllRecommendedPlants = true
-                    }
-
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        LazyHStack(spacing: 14) {
-                            ForEach(filteredRecommendedPlants) { plant in
-                                recommendedPlantCard(for: plant, width: 166)
-                            }
-                        }
-                        .padding(.vertical, 2)
-                    }
-                    .padding(.trailing, -20)
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        Text("Beliebte Kategorien")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundColor(Color("DarkGreen"))
-
-                        HStack(spacing: 10) {
-                            ForEach(discoverCategories) { category in
-                                Button {
-                                    selectedCategoryTitle = category.title
-                                    showsAllRecommendedPlants = false
-                                } label: {
-                                    DiscoverCategoryCard(category: category)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-
-                    VStack(alignment: .leading, spacing: 12) {
-                        discoverSectionHeader(title: "Tipps & Tricks", actionTitle: "Alle anzeigen") {
-                            selectedSection = .tips
+                    if allPlantSearchQuery.isEmpty {
+                        discoverSectionHeader(title: "Für dich empfohlen", actionTitle: "Alle anzeigen") {
+                            showsAllRecommendedPlants = true
                         }
 
                         ScrollView(.horizontal, showsIndicators: false) {
-                            LazyHStack(spacing: 12) {
-                                ForEach(discoverTips.prefix(4)) { tip in
-                                    Button {
-                                        selectedTipArticle = tip
-                                    } label: {
-                                        DiscoverTipCard(tip: tip)
-                                            .frame(width: 250)
-                                    }
-                                    .buttonStyle(.plain)
+                            LazyHStack(spacing: 14) {
+                                ForEach(filteredRecommendedPlants) { plant in
+                                    recommendedPlantCard(for: plant, width: 166)
                                 }
                             }
                             .padding(.vertical, 2)
                         }
                         .padding(.trailing, -20)
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            Text("Beliebte Kategorien")
+                                .font(.system(size: 16, weight: .bold))
+                                .foregroundColor(Color("DarkGreen"))
+
+                            HStack(spacing: 10) {
+                                ForEach(discoverCategories) { category in
+                                    Button {
+                                        selectedCategoryTitle = category.title
+                                        showsAllRecommendedPlants = false
+                                    } label: {
+                                        DiscoverCategoryCard(category: category)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            }
+                        }
+
+                        VStack(alignment: .leading, spacing: 12) {
+                            discoverSectionHeader(title: "Tipps & Tricks", actionTitle: "Alle anzeigen") {
+                                selectedSection = .tips
+                            }
+
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                LazyHStack(spacing: 12) {
+                                    ForEach(discoverTips.prefix(4)) { tip in
+                                        Button {
+                                            selectedTipArticle = tip
+                                        } label: {
+                                            DiscoverTipCard(tip: tip)
+                                                .frame(width: 250)
+                                        }
+                                        .buttonStyle(.plain)
+                                    }
+                                }
+                                .padding(.vertical, 2)
+                            }
+                            .padding(.trailing, -20)
+                        }
+                    } else {
+                        PlantbookSearchResultsView(
+                            query: allPlantSearchQuery,
+                            wishlistItems: wishlistItems,
+                            onToggleWishlist: togglePlantbookResultWishlist,
+                            onOpenDetail: loadPlantbookResultDetail
+                        )
                     }
                 }
             }
@@ -579,6 +673,25 @@ struct JungleView: View {
         modelContext.insert(wishlistItem)
     }
 
+    private func togglePlantbookResultWishlist(_ result: PlantbookSearchResult, imageURL: String?) {
+        if let existingItem = wishlistItems.first(where: { item in
+            item.scientificName.caseInsensitiveCompare(result.pid) == .orderedSame
+                || item.plantName.caseInsensitiveCompare(result.displayName) == .orderedSame
+        }) {
+            modelContext.delete(existingItem)
+            return
+        }
+
+        let wishlistItem = WishlistPlantItem(
+            plantName: result.displayName,
+            scientificName: result.pid,
+            imageURL: imageURL,
+            plantDescription: "Pflanze aus der Open Plantbook Suche.",
+            wikiURL: nil
+        )
+        modelContext.insert(wishlistItem)
+    }
+
     private func preloadVisibleRecommendedPlantImages() async {
         await withTaskGroup(of: Void.self) { group in
             for plant in filteredRecommendedPlants.prefix(8) {
@@ -625,16 +738,36 @@ struct JungleView: View {
     }
 
     private func loadDiscoverPlantDetail(for plant: DiscoverPlant) {
+        loadPlantDetail(
+            plantName: plant.name,
+            scientificName: plant.scientificName,
+            imageURL: nil,
+            description: plant.description,
+            wikiURL: nil
+        )
+    }
+
+    private func loadWishlistPlantDetail(for item: WishlistPlantItem) {
+        loadPlantDetail(
+            plantName: item.plantName,
+            scientificName: item.scientificName,
+            imageURL: item.imageURL,
+            description: item.plantDescription,
+            wikiURL: item.wikiURL
+        )
+    }
+
+    private func loadPlantbookResultDetail(_ result: PlantbookSearchResult, imageURL: String?) {
         guard !isLoadingPlantDetail else { return }
 
         isLoadingPlantDetail = true
 
         Task {
             var detail = DiscoverPlantDetail(
-                plantName: plant.name,
-                scientificName: plant.scientificName,
-                imageURL: nil,
-                description: plant.description,
+                plantName: result.displayName,
+                scientificName: result.pid,
+                imageURL: imageURL,
+                description: "Pflanze aus der Open Plantbook Suche.",
                 wikiURL: nil,
                 minLux: nil,
                 maxLux: nil,
@@ -645,13 +778,71 @@ struct JungleView: View {
                 maxSoilMoist: nil
             )
 
+            if let careDetail = try? await plantbookService.getDetail(pid: result.pid) {
+                detail = detail.withPlantbookData(
+                    plantName: result.displayName,
+                    scientificName: result.pid,
+                    imageURL: careDetail.imageURL ?? imageURL,
+                    minLux: careDetail.minLux,
+                    maxLux: careDetail.maxLux,
+                    minTemp: careDetail.minTemp,
+                    maxTemp: careDetail.maxTemp,
+                    minHumidity: careDetail.minHumid,
+                    maxHumidity: careDetail.maxHumid,
+                    maxSoilMoist: careDetail.maxSoil
+                )
+            }
+
+            if let wikiResult = (try? await wikipediaService.search(query: result.displayName))?.first,
+               let wikiDetail = try? await wikipediaService.getDetail(pageId: wikiResult.pageId) {
+                detail = detail.withWikipediaData(
+                    description: wikiDetail.extract.isEmpty ? detail.description : wikiDetail.extract,
+                    imageURL: detail.imageURL ?? wikiDetail.imageURL,
+                    wikiURL: "https://en.wikipedia.org/?curid=\(wikiResult.pageId)"
+                )
+            }
+
+            await MainActor.run {
+                selectedPlantDetail = detail
+                isLoadingPlantDetail = false
+            }
+        }
+    }
+
+    private func loadPlantDetail(
+        plantName: String,
+        scientificName: String,
+        imageURL: String?,
+        description: String,
+        wikiURL: String?
+    ) {
+        guard !isLoadingPlantDetail else { return }
+
+        isLoadingPlantDetail = true
+
+        Task {
+            var detail = DiscoverPlantDetail(
+                plantName: plantName,
+                scientificName: scientificName,
+                imageURL: imageURL,
+                description: description,
+                wikiURL: wikiURL,
+                minLux: nil,
+                maxLux: nil,
+                minTemp: nil,
+                maxTemp: nil,
+                minHumidity: nil,
+                maxHumidity: nil,
+                maxSoilMoist: nil
+            )
+
             do {
-                if let plantbookResult = (try await plantbookService.search(query: plant.scientificName)).first {
+                if let plantbookResult = (try await plantbookService.search(query: scientificName)).first {
                     let careDetail = try await plantbookService.getDetail(pid: plantbookResult.pid)
                     detail = detail.withPlantbookData(
-                        plantName: plantbookResult.displayName.isEmpty ? plant.name : plantbookResult.displayName,
-                        scientificName: plantbookResult.pid.isEmpty ? plant.scientificName : plantbookResult.pid,
-                        imageURL: careDetail.imageURL,
+                        plantName: plantbookResult.displayName.isEmpty ? plantName : plantbookResult.displayName,
+                        scientificName: plantbookResult.pid.isEmpty ? scientificName : plantbookResult.pid,
+                        imageURL: careDetail.imageURL ?? imageURL,
                         minLux: careDetail.minLux,
                         maxLux: careDetail.maxLux,
                         minTemp: careDetail.minTemp,
@@ -665,7 +856,7 @@ struct JungleView: View {
                 if let wikiResult = (try await wikipediaService.search(query: detail.scientificName)).first {
                     let wikiDetail = try await wikipediaService.getDetail(pageId: wikiResult.pageId)
                     detail = detail.withWikipediaData(
-                        description: wikiDetail.extract.isEmpty ? plant.description : wikiDetail.extract,
+                        description: wikiDetail.extract.isEmpty ? description : wikiDetail.extract,
                         imageURL: detail.imageURL ?? wikiDetail.imageURL,
                         wikiURL: "https://en.wikipedia.org/?curid=\(wikiResult.pageId)"
                     )
@@ -908,7 +1099,6 @@ struct JungleView: View {
         }
     }
 
-
     private var tipTopics: [String] {
         ["Alle Themen"] + Array(Set(discoverTips.map(\.category))).sorted()
     }
@@ -944,20 +1134,8 @@ struct JungleView: View {
     }
 
     private func moveToCollection(_ item: WishlistPlantItem) {
-        let alreadyInCollection = collectionItems.contains { collectionItem in
-            collectionItem.scientificName.caseInsensitiveCompare(item.scientificName) == .orderedSame
-        }
-
-        if !alreadyInCollection {
-            let collectionItem = CollectionPlantItem(
-                plantName: item.plantName,
-                scientificName: item.scientificName,
-                imageURL: item.imageURL
-            )
-            modelContext.insert(collectionItem)
-        }
-
-        modelContext.delete(item)
+        wishlistItemForCollection = item
+        showsWishlistAddPlant = true
     }
 }
 
@@ -1152,128 +1330,6 @@ private struct DiscoverTipCategory: Identifiable {
     ]
 }
 
-private struct DiscoverTip: Identifiable, Hashable {
-    let id = UUID()
-    let title: String
-    let text: String
-    let category: String
-    let readTime: String
-    let icon: String
-    let accent: Color
-
-    static func == (lhs: DiscoverTip, rhs: DiscoverTip) -> Bool {
-        lhs.id == rhs.id
-    }
-
-    func hash(into hasher: inout Hasher) {
-        hasher.combine(id)
-    }
-
-    var categoryAccent: Color {
-        switch category {
-        case "Pflanzen Basics": return .blue
-        case "Häufige Fehler": return Color("HTWOrange")
-        case "Good to know": return .yellow.opacity(0.82)
-        case "Nachhaltig": return Color("HTWGreen")
-        default: return Color("HTWGreen")
-        }
-    }
-
-    var articleSubtitle: String {
-        switch category {
-        case "Pflanzen Basics": return "Grundlagen einfach erklärt."
-        case "Häufige Fehler": return "So vermeidest du typische Pflegeprobleme."
-        case "Good to know": return "Wissen, das deine Pflanzenpflege leichter macht."
-        case "Nachhaltig": return "Grüner pflegen mit weniger Ressourcen."
-        default: return text
-        }
-    }
-
-    var articleSections: [(title: String, body: String)] {
-        switch title {
-        case "Gießen lernen - weniger nach Plan, mehr nach Gefühl":
-            return [
-                ("Regel 1: Lieber selten, dafür gründlich", "Gieß so lange, bis unten Wasser aus dem Topf läuft. Kurze Schlucke befeuchten nur die obere Schicht und lassen die Wurzeln darunter durstig."),
-                ("Regel 2: Staunässe vermeiden", "Überschüssiges Wasser nach 15 Minuten aus dem Übertopf kippen. Wurzeln, die dauerhaft im Wasser stehen, faulen."),
-                ("Regel 3: Erde prüfen", "Stecke einen Finger ein bis zwei Zentimeter tief in die Erde. Erst wenn sie dort trocken ist, braucht die Pflanze meistens neues Wasser.")
-            ]
-        case "Der richtige Standort für deine Pflanze":
-            return [
-                ("Licht beobachten", "Helle Standorte sind oft gut, direkte Mittagssonne kann empfindliche Blätter aber verbrennen."),
-                ("Temperatur stabil halten", "Vermeide Zugluft, kalte Fensterbänke und direkte Heizungsluft. Viele Zimmerpflanzen mögen gleichmäßige Bedingungen."),
-                ("Pflanze reagieren lassen", "Blasse Blätter, lange dünne Triebe oder braune Flecken zeigen dir, dass der Standort angepasst werden sollte.")
-            ]
-        case "Erde, Topf und Umtopfen einfach erklärt":
-            return [
-                ("Passende Erde wählen", "Lockere Erde mit guter Struktur hält Wasser, ohne die Wurzeln dauerhaft nass zu machen."),
-                ("Drainage ermöglichen", "Ein Topf mit Abflussloch verhindert, dass Wasser unten stehen bleibt."),
-                ("Schonend umtopfen", "Topfe am besten im Frühling um und wähle nur eine leicht größere Topfgröße.")
-            ]
-        case "Überwässern":
-            return [
-                ("Typische Zeichen", "Gelbe, weiche Blätter und muffige Erde sind häufige Hinweise auf zu viel Wasser."),
-                ("Sofort reagieren", "Lass die Erde antrocknen, entferne stehendes Wasser und prüfe, ob der Topf ein Abflussloch hat."),
-                ("Vorbeugen", "Gieße nach Erdfeuchte statt nach Kalender und passe die Menge an Jahreszeit und Standort an.")
-            ]
-        case "Falscher Standort":
-            return [
-                ("Zu wenig Licht", "Lange, dünne Triebe und kleine neue Blätter deuten oft auf Lichtmangel hin."),
-                ("Zu viel Sonne", "Braune trockene Flecken können entstehen, wenn Blätter direkte Mittagssonne abbekommen."),
-                ("Besser umstellen", "Verändere den Standort schrittweise und beobachte neue Blätter über mehrere Wochen.")
-            ]
-        case "Wasser sparen":
-            return [
-                ("Zur richtigen Zeit gießen", "Morgens oder abends verdunstet weniger Wasser und die Pflanze kann Feuchtigkeit besser aufnehmen."),
-                ("Gründlich statt häufig", "Selteneres, durchdringendes Gießen stärkt Wurzeln und spart Wasser."),
-                ("Regenwasser nutzen", "Wenn möglich, sammle Regenwasser. Es ist weich und für viele Zimmerpflanzen gut verträglich.")
-            ]
-        default:
-            return [
-                ("Warum das wichtig ist", text),
-                ("So setzt du es um", "Beobachte deine Pflanze regelmäßig und passe Pflege, Standort und Wassermenge an ihre sichtbaren Signale an."),
-                ("Woran du Fortschritt erkennst", "Neue gesunde Blätter, stabile Triebe und gleichmäßig feuchte Erde zeigen, dass die Pflege besser passt.")
-            ]
-        }
-    }
-
-    var proTip: String {
-        switch title {
-        case "Gießen lernen - weniger nach Plan, mehr nach Gefühl": return "Zimmertemperatur-Wasser nutzen. Eiskaltes Wasser ist ein Schock für die Wurzeln."
-        case "Licht verstehen": return "Drehe die Pflanze alle paar Wochen leicht, damit sie gleichmäßig wächst."
-        case "Dünger ist kein Ersatz für gute Pflege": return "Dünge nur in der Wachstumszeit und nie auf komplett trockene Erde."
-        default: return "Kleine Veränderungen wirken besser als radikale Pflegewechsel. Beobachte die Pflanze nach jeder Anpassung ein paar Tage."
-        }
-    }
-
-    static let sampleTips = [
-        DiscoverTip(title: "Der richtige Standort für deine Pflanze", text: "Beobachte Licht, vermeide pralle Mittagssonne und halte Abstand zu Heizung und Zugluft.", category: "Pflanzen Basics", readTime: "4 Min. Lesezeit", icon: "sun.max.fill", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Gießen lernen - weniger nach Plan, mehr nach Gefühl", text: "Prüfe zuerst die Erde, gieße gründlich und entferne Wasser aus dem Übertopf.", category: "Pflanzen Basics", readTime: "4 Min. Lesezeit", icon: "drop", accent: .blue),
-        DiscoverTip(title: "Erde, Topf und Umtopfen einfach erklärt", text: "Die Erde muss zur Pflanze passen, der Topf braucht Abflusslöcher und Umtopfen gelingt im Frühling am besten.", category: "Pflanzen Basics", readTime: "5 Min. Lesezeit", icon: "leaf.fill", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Wie oft sollte ich gießen?", text: "Es gibt keine feste Regel. Finger-Test, Topfgewicht, Licht und Pflanzenart geben bessere Hinweise.", category: "Pflanzen Basics", readTime: "3 Min. Lesezeit", icon: "drop.fill", accent: .blue),
-        DiscoverTip(title: "Licht verstehen", text: "Hell indirekt, Halbschatten und volle Sonne bedeuten unterschiedliche Standorte und Risiken für Blattverbrennungen.", category: "Pflanzen Basics", readTime: "3 Min. Lesezeit", icon: "sun.max.fill", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Der richtige Topf", text: "Drainagelöcher sind essenziell. Wähle beim Umtopfen nur zwei bis drei Zentimeter mehr Durchmesser.", category: "Pflanzen Basics", readTime: "3 Min. Lesezeit", icon: "shippingbox.fill", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Überwässern", text: "Dauerhaft nasse Erde nimmt Wurzeln Sauerstoff und führt oft zu gelben, schlaffen Blättern.", category: "Häufige Fehler", readTime: "3 Min. Lesezeit", icon: "exclamationmark.triangle", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Falscher Standort", text: "Zu dunkel führt zu langen schwachen Trieben, direkte Mittagssonne kann Blätter verbrennen.", category: "Häufige Fehler", readTime: "3 Min. Lesezeit", icon: "location.fill", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Staub auf Blättern kann Pflanzen schwächen", text: "Staub reduziert die Lichtaufnahme. Wische große Blätter sanft ab und kontrolliere dabei Schädlinge.", category: "Good to know", readTime: "4 Min. Lesezeit", icon: "sparkles", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Pflanzen wachsen nicht das ganze Jahr gleich stark", text: "Im Winter brauchen viele Pflanzen weniger Wasser und Dünger, aber weiterhin einen hellen Standort.", category: "Good to know", readTime: "4 Min. Lesezeit", icon: "calendar", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Luftfeuchtigkeit ist für viele Zimmerpflanzen wichtig", text: "Braune Blattspitzen können auf trockene Luft hindeuten. Tropische Pflanzen mögen gleichmäßige, feuchtere Luft.", category: "Good to know", readTime: "5 Min. Lesezeit", icon: "humidity", accent: .blue),
-        DiscoverTip(title: "Dünger ist kein Ersatz für gute Pflege", text: "Prüfe zuerst Standort, Wasser und Erde. Zu viel Dünger kann Wurzeln belasten.", category: "Good to know", readTime: "4 Min. Lesezeit", icon: "leaf.circle.fill", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Wasser sparen", text: "Gieße morgens oder abends, lieber seltener und gründlich, und nutze wenn möglich Regenwasser.", category: "Nachhaltig", readTime: "5 Min. Lesezeit", icon: "drop.fill", accent: .blue),
-        DiscoverTip(title: "Pflanzen vermehren statt neu kaufen", text: "Stecklinge, Ableger und Samen sparen Geld, Verpackung und Transportwege.", category: "Nachhaltig", readTime: "4 Min. Lesezeit", icon: "leaf.fill", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Keine chemischen Pestizide", text: "Kontrolliere Pflanzen früh, nutze natürliche Mittel gezielt und fördere Nützlinge.", category: "Nachhaltig", readTime: "5 Min. Lesezeit", icon: "shield.fill", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Ableger richtig bewurzeln", text: "Viele Pflanzen lassen sich im Wasser oder direkt in Erde vermehren, wenn der Trieb gesund ist.", category: "Nachhaltig", readTime: "4 Min. Lesezeit", icon: "scissors", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Alte Erde sinnvoll wiederverwenden", text: "Lockere alte Erde auf, entferne Wurzelreste und mische frische Strukturstoffe unter.", category: "Nachhaltig", readTime: "4 Min. Lesezeit", icon: "arrow.3.trianglepath", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Schädlinge früh erkennen", text: "Kontrolliere Blattunterseiten regelmäßig, damit Wollläuse, Thripse oder Spinnmilben nicht unbemerkt bleiben.", category: "Häufige Fehler", readTime: "4 Min. Lesezeit", icon: "magnifyingglass", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Wurzelfäule vermeiden", text: "Lockere Erde, Abflusslöcher und vorsichtiges Gießen schützen die Wurzeln vor dauerhafter Nässe.", category: "Häufige Fehler", readTime: "4 Min. Lesezeit", icon: "drop.triangle", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Dünger richtig dosieren", text: "Mehr Dünger bedeutet nicht mehr Wachstum. Zu hohe Mengen können Wurzeln und Blätter belasten.", category: "Häufige Fehler", readTime: "3 Min. Lesezeit", icon: "leaf.circle.fill", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Luftzug erkennen", text: "Kalte Zugluft stresst viele Zimmerpflanzen und kann zu eingerollten oder braunen Blättern führen.", category: "Häufige Fehler", readTime: "3 Min. Lesezeit", icon: "wind", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Umtopfen nach dem Kauf", text: "Neue Pflanzen dürfen erst ankommen. Topfe sie nur sofort um, wenn Erde oder Topf sichtbar problematisch sind.", category: "Pflanzen Basics", readTime: "4 Min. Lesezeit", icon: "shippingbox.fill", accent: Color("HTWGreen")),
-        DiscoverTip(title: "Direkte Sonne richtig einschätzen", text: "Ein Südfenster ist nicht für jede Pflanze ideal. Beobachte Hitze, Schattenwurf und Blattreaktionen.", category: "Pflanzen Basics", readTime: "3 Min. Lesezeit", icon: "sun.max.fill", accent: Color("HTWOrange")),
-        DiscoverTip(title: "Zimmerpflanzen im Winter", text: "Weniger Licht bedeutet langsameres Wachstum. Viele Pflanzen brauchen dann weniger Wasser und kaum Dünger.", category: "Good to know", readTime: "4 Min. Lesezeit", icon: "snowflake", accent: .blue),
-        DiscoverTip(title: "Neue Blätter richtig deuten", text: "Frische Blätter sind oft heller oder weicher. Das ist normal, solange sie später kräftiger werden.", category: "Good to know", readTime: "3 Min. Lesezeit", icon: "leaf.fill", accent: Color("HTWGreen"))
-    ]
-}
-
 private struct DiscoverPlantCard: View {
     let plant: DiscoverPlant
     let imageURL: String?
@@ -1399,6 +1455,80 @@ private struct DiscoverCategoryCard: View {
         .padding(.horizontal, 8)
         .frame(maxWidth: .infinity)
         .glassBox(cornerRadius: 8)
+    }
+}
+
+private struct MythTipsDetailView: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var expandedMythIDs: Set<String> = []
+
+    var body: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(alignment: .leading, spacing: 16) {
+                header
+
+                VStack(spacing: 12) {
+                    ForEach(PlantMyth.sampleMyths) { myth in
+                        MythTipCard(
+                            myth: myth,
+                            isExpanded: expandedMythIDs.contains(myth.id),
+                            onToggle: { toggleMyth(myth) }
+                        )
+                    }
+                }
+            }
+            .padding(.horizontal, 20)
+            .padding(.top, 54)
+            .padding(.bottom, 116)
+        }
+        .background(BackgroundView())
+        .navigationBarBackButtonHidden(true)
+        .toolbar(.hidden, for: .navigationBar)
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 16)
+                .onEnded { value in
+                    guard value.startLocation.x < 70,
+                          value.translation.width > 80,
+                          abs(value.translation.height) < 60 else { return }
+                    dismiss()
+                }
+        )
+    }
+
+    private var header: some View {
+        HStack(spacing: 10) {
+            Button {
+                dismiss()
+            } label: {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+                    .frame(width: 34, height: 34)
+                    .background(.ultraThinMaterial)
+                    .clipShape(Circle())
+            }
+            .buttonStyle(.plain)
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Mythos oder Wahrheit")
+                    .font(.system(size: 24, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+
+                Text("Aufgeklärt & getestet")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen").opacity(0.62))
+            }
+
+            Spacer()
+        }
+    }
+
+    private func toggleMyth(_ myth: PlantMyth) {
+        if expandedMythIDs.contains(myth.id) {
+            expandedMythIDs.remove(myth.id)
+        } else {
+            expandedMythIDs.insert(myth.id)
+        }
     }
 }
 
@@ -2261,6 +2391,7 @@ private struct TipArticleDetailView: View {
 
 private struct WishlistPlantCard: View {
     let item: WishlistPlantItem
+    let onOpenDetail: () -> Void
     let onDelete: () -> Void
     let onMoveToCollection: () -> Void
 
@@ -2326,6 +2457,8 @@ private struct WishlistPlantCard: View {
         .background(.ultraThinMaterial)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 10, x: 0, y: 6)
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .onTapGesture(perform: onOpenDetail)
     }
 
     @ViewBuilder
@@ -2360,20 +2493,12 @@ private struct PlantArtwork: View {
             Circle()
                 .fill(color.opacity(0.14))
                 .frame(width: 94, height: 94)
-                .offset(x: -22, y: 12)
 
             Image(systemName: symbol)
                 .font(.system(size: 62, weight: .semibold))
                 .foregroundColor(color.opacity(0.82))
                 .shadow(color: Color("DarkGreen").opacity(0.12), radius: 5, x: 0, y: 4)
 
-            ForEach(0..<3) { index in
-                Image(systemName: "leaf.fill")
-                    .font(.system(size: 28 + CGFloat(index * 5), weight: .bold))
-                    .foregroundColor(color.opacity(0.28))
-                    .rotationEffect(.degrees(Double(index * 30 - 28)))
-                    .offset(x: CGFloat(index * 28 - 34), y: CGFloat(index * 12 - 12))
-            }
         }
     }
 }
@@ -2414,5 +2539,6 @@ private struct WishlistSummaryCard: View {
 
 #Preview {
     JungleView()
+        .environmentObject(PlantStorageService())
         .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self], inMemory: true)
 }

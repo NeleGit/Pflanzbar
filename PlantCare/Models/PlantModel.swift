@@ -38,7 +38,7 @@ struct PlantModel: Identifiable {
 }
 
 // Search result from Open Plantbook
-struct PlantbookSearchResult: Identifiable {
+struct PlantbookSearchResult: Identifiable, Sendable {
     let id = UUID()
     let pid: String
     let displayName: String

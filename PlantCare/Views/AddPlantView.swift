@@ -35,6 +35,8 @@ struct AddPlantView: View {
 
     // Storage
     @ObservedObject var storage: PlantStorageService
+    var dismissAfterSave: Bool = false
+    var onSaveComplete: (() -> Void)? = nil
 
     // Dismiss
     @Environment(\.dismiss) private var dismiss
@@ -389,7 +391,13 @@ struct AddPlantView: View {
         )
 
         storage.addPlant(plant)
-        showSuccess = true
+        onSaveComplete?()
+
+        if dismissAfterSave {
+            dismiss()
+        } else {
+            showSuccess = true
+        }
     }
 }
 

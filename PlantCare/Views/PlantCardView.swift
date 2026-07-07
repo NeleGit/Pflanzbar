@@ -249,7 +249,7 @@ struct PlantCardView: View {
                 Button {
                     toggleWishlist()
                 } label: {
-                    Image(systemName: isOnWishlist ? "bookmark.fill" : "bookmark")
+                    Image(systemName: isOnWishlist ? "heart.fill" : "heart")
                         .font(.system(size: 15, weight: .semibold))
                         .foregroundColor(Color("DarkGreen"))
                         .frame(width: 34, height: 34)

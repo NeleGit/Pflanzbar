@@ -11,6 +11,7 @@ struct DiscoverPlantDetailView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.colorScheme) private var colorScheme
     @Query private var wishlistItems: [WishlistPlantItem]
+    @State private var isDescriptionExpanded = false
 
     let detail: DiscoverPlantDetail
 
@@ -197,22 +198,25 @@ struct DiscoverPlantDetailView: View {
                 quickFact(icon: "chart.bar.fill", title: difficultyTitle, subtitle: "Pflegelevel", tint: Color("HTWGreen"))
             }
 
-            Text(shortDescription)
+            Text(isDescriptionExpanded ? detail.description : shortDescription)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundColor(bodyTextColor)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
-            if let wikiURL = detail.wikiURL, let url = URL(string: wikiURL) {
-                Link(destination: url) {
-                    HStack(spacing: 5) {
-                        Text("Mehr über diese Pflanze")
-                        Image(systemName: "chevron.down")
-                    }
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color("HTWGreen"))
+            Button {
+                withAnimation(.easeInOut(duration: 0.2)) {
+                    isDescriptionExpanded.toggle()
                 }
+            } label: {
+                HStack(spacing: 5) {
+                    Text(isDescriptionExpanded ? "Weniger anzeigen" : "Mehr über diese Pflanze")
+                    Image(systemName: isDescriptionExpanded ? "chevron.up" : "chevron.down")
+                }
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(Color("HTWGreen"))
             }
+            .buttonStyle(.plain)
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -376,14 +380,11 @@ struct DiscoverPlantDetailView: View {
                 .foregroundColor(secondaryTextColor)
         }
         .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private func problemCard(title: String, text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            plantImage
-                .frame(height: 44)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
-
             Text(title)
                 .font(.system(size: 10, weight: .bold))
                 .foregroundColor(primaryTextColor)

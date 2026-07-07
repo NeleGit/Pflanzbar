@@ -19,6 +19,7 @@ struct PlanView: View {
     @State private var showAddRoom: Bool = false
     @State private var newRoomName: String = ""
     @State private var isEditMode: Bool = false
+    @State private var showManualAddPlant: Bool = false
     @State private var selectedPlant: SavedPlantData? = nil
     @State private var plantToDelete: SavedPlantData? = nil
     @State private var showDeleteConfirmation: Bool = false
@@ -276,6 +277,12 @@ struct PlanView: View {
         .sheet(item: $selectedPlant) { plant in
             PlantDetailSheet(plant: plant)
         }
+        .sheet(isPresented: $showManualAddPlant) {
+            ManualAddPlantView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .openManualAddPlant)) { _ in
+            showManualAddPlant = true
+        }
     }
 
     // MARK: - Header
@@ -304,9 +311,18 @@ struct PlanView: View {
                     .clipShape(Circle())
             }
 
-            // Add room button
-            Button {
-                showAddRoom = true
+            // Add menu (plant or room)
+            Menu {
+                Button {
+                    showManualAddPlant = true
+                } label: {
+                    Label("Pflanze hinzufügen", systemImage: "leaf.fill")
+                }
+                Button {
+                    showAddRoom = true
+                } label: {
+                    Label("Raum erstellen", systemImage: "plus.rectangle")
+                }
             } label: {
                 Image(systemName: "plus")
                     .font(.system(size: 18, weight: .bold))
@@ -322,29 +338,36 @@ struct PlanView: View {
 
     private func plantRow(plant: SavedPlantData) -> some View {
         HStack(spacing: 0) {
-            // Left: Large plant image
-            if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
-                AsyncImage(url: url) { image in
-                    image
-                        .resizable()
-                        .scaledToFill()
-                        .frame(width: 130, height: 170)
-                        .clipped()
-                } placeholder: {
-                    Color("HTWGreen").opacity(0.1)
-                        .frame(width: 130, height: 170)
-                        .overlay(ProgressView())
+            // Left: Large plant image (local photo > API image > placeholder)
+            if let localImage = plantStorage.loadUserPhoto(for: plant) {
+                Image(uiImage: localImage)
+                    .resizable()
+                    .scaledToFill()
+                    .frame(width: 130, height: 170)
+                    .clipped()
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+            } else if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
+                AsyncImage(url: url) { phase in
+                    switch phase {
+                    case .empty:
+                        plantImagePlaceholder
+                            .overlay(ProgressView().tint(Color("HTWGreen")))
+                    case .success(let image):
+                        image
+                            .resizable()
+                            .scaledToFill()
+                            .frame(width: 130, height: 170)
+                            .clipped()
+                    case .failure:
+                        plantImagePlaceholder
+                    @unknown default:
+                        plantImagePlaceholder
+                    }
                 }
+                .frame(width: 130, height: 170)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
-                Color("HTWGreen").opacity(0.05)
-                    .frame(width: 130, height: 170)
-                    .overlay(
-                        Image(systemName: "leaf.fill")
-                            .font(.system(size: 32))
-                            .foregroundColor(Color("HTWGreen").opacity(0.3))
-                    )
-                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                plantImagePlaceholder
             }
 
             // Right: Info section
@@ -466,6 +489,29 @@ struct PlanView: View {
             .padding(.vertical, 10)
         }
         .glassBox(cornerRadius: 14)
+    }
+
+    private var plantImagePlaceholder: some View {
+        ZStack {
+            LinearGradient(
+                colors: [
+                    Color.white.opacity(0.32),
+                    Color("HTWGreen").opacity(0.16)
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
+
+            Circle()
+                .fill(Color("HTWGreen").opacity(0.12))
+                .frame(width: 86, height: 86)
+
+            Image(systemName: "leaf.fill")
+                .font(.system(size: 46, weight: .semibold))
+                .foregroundColor(Color("HTWGreen").opacity(0.72))
+        }
+        .frame(width: 130, height: 170)
+        .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 
     // MARK: - Data Operations
