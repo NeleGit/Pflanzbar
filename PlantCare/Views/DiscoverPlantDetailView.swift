@@ -9,6 +9,7 @@ import SwiftUI
 struct DiscoverPlantDetailView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
     @Query private var wishlistItems: [WishlistPlantItem]
     @State private var isDescriptionExpanded = false
 
@@ -43,6 +44,34 @@ struct DiscoverPlantDetailView: View {
         return String(intro.prefix(260)) + "..."
     }
 
+    private var cardBackground: Color {
+        colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.9)
+    }
+
+    private var secondaryCardBackground: Color {
+        colorScheme == .dark ? Color(red: 0.15, green: 0.22, blue: 0.18) : .white.opacity(0.78)
+    }
+
+    private var tintedCardBackground: Color {
+        colorScheme == .dark ? Color("HTWGreen").opacity(0.16) : Color("HTWGreen").opacity(0.08)
+    }
+
+    private var primaryTextColor: Color {
+        colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen")
+    }
+
+    private var secondaryTextColor: Color {
+        colorScheme == .dark ? .white.opacity(0.64) : Color("DarkGreen").opacity(0.62)
+    }
+
+    private var bodyTextColor: Color {
+        colorScheme == .dark ? .white.opacity(0.70) : Color("DarkGreen").opacity(0.72)
+    }
+
+    private var controlBackground: Color {
+        colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.9)
+    }
+
     var body: some View {
         ScrollView(showsIndicators: false) {
             VStack(spacing: 0) {
@@ -60,7 +89,7 @@ struct DiscoverPlantDetailView: View {
                 .offset(y: -44)
             }
         }
-        .background(Color("Sand").ignoresSafeArea())
+        .background(BackgroundView())
         .navigationBarBackButtonHidden(true)
         .toolbar(.hidden, for: .navigationBar)
         .simultaneousGesture(
@@ -75,14 +104,14 @@ struct DiscoverPlantDetailView: View {
 
     private var heroSection: some View {
         ZStack(alignment: .top) {
-            Color("DarkGreen")
+            (colorScheme == .dark ? Color(red: 0.05, green: 0.11, blue: 0.09) : Color("DarkGreen"))
                 .frame(height: 92)
                 .ignoresSafeArea(edges: .top)
 
             plantImage
                 .frame(height: 290)
                 .frame(maxWidth: .infinity)
-                .background(Color.white.opacity(0.72))
+                .background(colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.72))
                 .clipShape(
                     UnevenRoundedRectangle(
                         topLeadingRadius: 0,
@@ -105,7 +134,7 @@ struct DiscoverPlantDetailView: View {
 
                 Button(action: toggleWishlist) {
                     circleIcon(systemImage: isOnWishlist ? "heart.fill" : "heart")
-                        .foregroundColor(isOnWishlist ? Color("HTWGreen") : Color("DarkGreen"))
+                        .foregroundColor(isOnWishlist ? Color("HTWGreen") : primaryTextColor)
                 }
                 .buttonStyle(.plain)
             }
@@ -154,12 +183,12 @@ struct DiscoverPlantDetailView: View {
             VStack(alignment: .leading, spacing: 4) {
                 Text(detail.plantName)
                     .font(.system(size: 22, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(primaryTextColor)
                     .lineLimit(2)
 
                 Text(detail.scientificName)
                     .font(.system(size: 12, weight: .medium))
-                    .foregroundColor(Color("DarkGreen").opacity(0.62))
+                    .foregroundColor(secondaryTextColor)
                     .lineLimit(1)
             }
 
@@ -171,7 +200,7 @@ struct DiscoverPlantDetailView: View {
 
             Text(isDescriptionExpanded ? detail.description : shortDescription)
                 .font(.system(size: 12, weight: .medium))
-                .foregroundColor(Color("DarkGreen").opacity(0.72))
+                .foregroundColor(bodyTextColor)
                 .lineSpacing(3)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -191,7 +220,7 @@ struct DiscoverPlantDetailView: View {
         }
         .padding(16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.white.opacity(0.9))
+        .background(cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .shadow(color: Color("DarkGreen").opacity(0.08), radius: 16, x: 0, y: 8)
     }
@@ -200,7 +229,7 @@ struct DiscoverPlantDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Pflegeübersicht")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
+                .foregroundColor(primaryTextColor)
 
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 10) {
                 careTile(icon: "drop", title: "Gießen", value: wateringDescription)
@@ -215,7 +244,7 @@ struct DiscoverPlantDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Tipps für gesundes Wachstum")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
+                .foregroundColor(primaryTextColor)
 
             VStack(spacing: 0) {
                 ForEach(Array(growthTips.enumerated()), id: \.element.id) { index, tip in
@@ -226,7 +255,7 @@ struct DiscoverPlantDetailView: View {
                     }
                 }
             }
-            .background(Color.white.opacity(0.78))
+            .background(secondaryCardBackground)
             .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         }
     }
@@ -235,7 +264,7 @@ struct DiscoverPlantDetailView: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Häufige Probleme")
                 .font(.system(size: 16, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
+                .foregroundColor(primaryTextColor)
 
             HStack(spacing: 10) {
                 ForEach(commonProblems) { problem in
@@ -257,10 +286,10 @@ struct DiscoverPlantDetailView: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text("Gieß-Erinnerung aktivieren")
                     .font(.system(size: 13, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(primaryTextColor)
                 Text("Erhalte Erinnerungen, um deine Pflanze perfekt zu pflegen.")
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(Color("DarkGreen").opacity(0.58))
+                    .foregroundColor(secondaryTextColor)
                     .lineLimit(2)
             }
 
@@ -277,7 +306,7 @@ struct DiscoverPlantDetailView: View {
                 }
         }
         .padding(12)
-        .background(Color("HTWGreen").opacity(0.1))
+        .background(tintedCardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -291,12 +320,12 @@ struct DiscoverPlantDetailView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(title)
                     .font(.system(size: 10, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(primaryTextColor)
                     .lineLimit(1)
                     .minimumScaleFactor(0.7)
                 Text(subtitle)
                     .font(.system(size: 9, weight: .medium))
-                    .foregroundColor(Color("DarkGreen").opacity(0.58))
+                    .foregroundColor(secondaryTextColor)
                     .lineLimit(1)
             }
         }
@@ -315,13 +344,13 @@ struct DiscoverPlantDetailView: View {
 
             Text(value)
                 .font(.system(size: 10, weight: .medium))
-                .foregroundColor(Color("DarkGreen").opacity(0.72))
+                .foregroundColor(bodyTextColor)
                 .lineLimit(3)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(12)
         .frame(maxWidth: .infinity, minHeight: 116, alignment: .topLeading)
-        .background(Color("HTWGreen").opacity(0.08))
+        .background(tintedCardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -331,19 +360,24 @@ struct DiscoverPlantDetailView: View {
                 .font(.system(size: 17, weight: .semibold))
                 .foregroundColor(Color("HTWGreen"))
                 .frame(width: 34, height: 34)
-                .background(Color("HTWGreen").opacity(0.1))
+                .background(tintedCardBackground)
                 .clipShape(Circle())
 
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
                     .font(.system(size: 12, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(primaryTextColor)
                 Text(text)
                     .font(.system(size: 10, weight: .medium))
-                    .foregroundColor(Color("DarkGreen").opacity(0.62))
+                    .foregroundColor(secondaryTextColor)
                     .lineLimit(2)
             }
 
+            Spacer()
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 12, weight: .bold))
+                .foregroundColor(secondaryTextColor)
         }
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -353,19 +387,19 @@ struct DiscoverPlantDetailView: View {
         VStack(alignment: .leading, spacing: 6) {
             Text(title)
                 .font(.system(size: 10, weight: .bold))
-                .foregroundColor(Color("DarkGreen"))
+                .foregroundColor(primaryTextColor)
                 .lineLimit(1)
                 .minimumScaleFactor(0.75)
 
             Text(text)
                 .font(.system(size: 9, weight: .medium))
-                .foregroundColor(Color("DarkGreen").opacity(0.62))
+                .foregroundColor(secondaryTextColor)
                 .lineLimit(4)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .padding(10)
-        .frame(maxWidth: .infinity, minHeight: 86, alignment: .topLeading)
-        .background(Color.white.opacity(0.78))
+        .padding(8)
+        .frame(maxWidth: .infinity, minHeight: 132, alignment: .topLeading)
+        .background(secondaryCardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
     }
 
@@ -379,9 +413,9 @@ struct DiscoverPlantDetailView: View {
     private func circleIcon(systemImage: String) -> some View {
         Image(systemName: systemImage)
             .font(.system(size: 16, weight: .bold))
-            .foregroundColor(Color("DarkGreen"))
+            .foregroundColor(primaryTextColor)
             .frame(width: 38, height: 38)
-            .background(Color.white.opacity(0.9))
+            .background(cardBackground)
             .clipShape(Circle())
             .shadow(color: Color("DarkGreen").opacity(0.08), radius: 8, x: 0, y: 4)
     }
