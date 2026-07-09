@@ -441,6 +441,8 @@ struct TipFilterDetailView: View {
 }
 
 struct TipArticleDetailView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     let tip: DiscoverTip
     let onClose: () -> Void
 
@@ -535,11 +537,16 @@ struct TipArticleDetailView: View {
             } label: {
                 Image(systemName: "chevron.left")
                     .font(.system(size: 18, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen"))
                     .frame(width: 42, height: 42)
-                    .background(Color.white.opacity(0.86))
+                    .background {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                        Circle()
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.4))
+                    }
                     .clipShape(Circle())
-                    .shadow(color: Color("DarkGreen").opacity(0.08), radius: 8, x: 0, y: 4)
+                    .shadow(color: Color("DarkGreen").opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 8, x: 0, y: 4)
             }
             .buttonStyle(.plain)
             .padding(.top, 52)
