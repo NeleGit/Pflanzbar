@@ -11,9 +11,8 @@ import SwiftUI
 // Plant info card as a navigable view (with back button)
 struct PlantCardView: View {
     @Environment(\.modelContext) private var modelContext
+    @Environment(\.colorScheme) private var colorScheme
     @Query private var wishlistItems: [WishlistPlantItem]
-    @State private var showWishlistAddedConfirmation: Bool = false
-    @State private var showWishlistRemovedConfirmation: Bool = false
     @State private var showAddPlant: Bool = false
 
     let plantName: String
@@ -230,10 +229,15 @@ struct PlantCardView: View {
                         Text("Auf Wikipedia ansehen")
                     }
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(Color("DarkGreen"))
+                    .foregroundColor(colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen"))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-                    .background(Color.white.opacity(0.8))
+                    .background {
+                        Capsule()
+                            .fill(.ultraThinMaterial)
+                        Capsule()
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.4))
+                    }
                     .clipShape(Capsule())
                 }
                 .padding(.horizontal, 20)
@@ -274,16 +278,6 @@ struct PlantCardView: View {
                 }
             }
         }
-        .alert("Gespeichert", isPresented: $showWishlistAddedConfirmation) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text("Die Pflanze wurde deiner Wunschliste hinzugefügt.")
-        }
-        .alert("Entfernt", isPresented: $showWishlistRemovedConfirmation) {
-            Button("OK", role: .cancel) { }
-        } message: {
-            Text("Die Pflanze wurde aus deiner Wunschliste entfernt.")
-        }
         .navigationDestination(isPresented: $showAddPlant) {
             AddPlantView(
                 plantName: plantName,
@@ -310,7 +304,6 @@ struct PlantCardView: View {
             item.scientificName.caseInsensitiveCompare(scientificName) == .orderedSame
         }) {
             modelContext.delete(existingItem)
-            showWishlistRemovedConfirmation = true
             return
         }
 
@@ -323,7 +316,6 @@ struct PlantCardView: View {
         )
 
         modelContext.insert(wishlistItem)
-        showWishlistAddedConfirmation = true
     }
 
     // MARK: - Subviews

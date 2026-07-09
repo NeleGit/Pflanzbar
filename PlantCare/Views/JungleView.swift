@@ -1594,16 +1594,17 @@ private struct BackCircleButton: View {
         colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen")
     }
 
-    private var backgroundColor: Color {
-        colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.86)
-    }
-
     var body: some View {
         Image(systemName: "chevron.left")
             .font(.system(size: fontSize, weight: .bold))
             .foregroundColor(iconColor)
             .frame(width: size, height: size)
-            .background(backgroundColor)
+            .background {
+                Circle()
+                    .fill(.ultraThinMaterial)
+                Circle()
+                    .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.4))
+            }
             .clipShape(Circle())
             .shadow(color: Color("DarkGreen").opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 8, x: 0, y: 4)
     }
@@ -1620,10 +1621,6 @@ private struct TipCategoryCard: View {
 
     private var subtitleColor: Color {
         colorScheme == .dark ? .white.opacity(0.62) : Color("DarkGreen").opacity(0.48)
-    }
-
-    private var cardBackground: Color {
-        colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : .white.opacity(0.86)
     }
 
     var body: some View {
@@ -1653,8 +1650,7 @@ private struct TipCategoryCard: View {
         }
         .padding(14)
         .frame(maxWidth: .infinity, minHeight: 118, alignment: .leading)
-        .background(cardBackground)
-        .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .glassBox(cornerRadius: 8)
         .shadow(color: Color("DarkGreen").opacity(colorScheme == .dark ? 0.16 : 0.05), radius: 8, x: 0, y: 4)
     }
 }
