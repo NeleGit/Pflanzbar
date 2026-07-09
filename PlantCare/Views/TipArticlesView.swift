@@ -412,7 +412,12 @@ struct TipFilterDetailView: View {
                     .font(.system(size: 18, weight: .bold))
                     .foregroundColor(colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen"))
                     .frame(width: 42, height: 42)
-                    .background(colorScheme == .dark ? Color(red: 0.13, green: 0.18, blue: 0.16) : Color.white.opacity(0.82))
+                    .background {
+                        Circle()
+                            .fill(.ultraThinMaterial)
+                        Circle()
+                            .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.4))
+                    }
                     .clipShape(Circle())
                     .shadow(color: Color("DarkGreen").opacity(colorScheme == .dark ? 0.18 : 0.08), radius: 8, x: 0, y: 4)
             }
