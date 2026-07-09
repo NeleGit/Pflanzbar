@@ -426,7 +426,7 @@ struct TipFilterDetailView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(displayTitle)
                     .font(.system(size: 29, weight: .bold))
-                    .foregroundColor(.white)
+                    .foregroundColor(Color("DarkGreen"))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
 
