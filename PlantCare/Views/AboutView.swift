@@ -58,7 +58,7 @@ struct AboutView: View {
                         .textCase(.uppercase)
 
                     VStack(spacing: 0) {
-                        teamRow(name: "Alina Raf")
+                        teamRow(name: "Alina Wallstein")
                         Divider()
                         teamRow(name: "Nele Heß")
                         Divider()
