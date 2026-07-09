@@ -59,56 +59,7 @@ struct PlanView: View {
                     .padding(.bottom, 12)
 
                 if plantStorage.plants.isEmpty {
-                    // Empty state inside the normal layout
-                    VStack(spacing: 16) {
-                        Spacer()
-                        Image(systemName: "leaf.circle")
-                            .font(.system(size: 60))
-                            .foregroundColor(Color("HTWGreen").opacity(0.4))
-                        Text("Noch kein Dschungel hier?")
-                            .font(.system(size: 20, weight: .bold))
-                            .foregroundColor(Color("DarkGreen"))
-                        Text("Scanne deine erste Pflanze!")
-                            .font(.system(size: 15))
-                            .foregroundColor(Color("DarkGreen").opacity(0.6))
-
-                        // Action buttons
-                        VStack(spacing: 10) {
-                            Button {
-                                // Navigate to Scan tab
-                                NotificationCenter.default.post(name: .switchToTab, object: 2)
-                            } label: {
-                                Label("Pflanze scannen", systemImage: "camera.fill")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundColor(.white)
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(Color("HTWGreen"))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-
-                            Button {
-                                // Navigate to Scan tab and open manual search
-                                NotificationCenter.default.post(name: .switchToTab, object: 2)
-                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) {
-                                    NotificationCenter.default.post(name: .openManualSearch, object: nil)
-                                }
-                            } label: {
-                                Label("Manuell suchen", systemImage: "magnifyingglass")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundColor(Color("DarkGreen"))
-                                    .frame(maxWidth: .infinity)
-                                    .padding(.vertical, 12)
-                                    .background(Color("DarkGreen").opacity(0.08))
-                                    .clipShape(RoundedRectangle(cornerRadius: 10))
-                            }
-                        }
-                        .padding(.horizontal, 40)
-                        .padding(.top, 8)
-
-                        Spacer()
-                    }
-                    .frame(maxWidth: .infinity)
+                    emptyCollectionState
                 } else {
 
                     // List with rooms (collapsible)
@@ -290,25 +241,32 @@ struct PlanView: View {
     private var headerSection: some View {
         HStack(alignment: .top) {
             VStack(alignment: .leading, spacing: 4) {
-                Text("Meine Pflanzen")
-                    .font(.system(size: 28, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-                Text("Hier sind alle deine Pflanzen auf einen Blick.")
+                HStack(spacing: 6) {
+                    Text("Meine Sammlung")
+                    Image(systemName: "leaf.fill")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color("HTWGreen"))
+                }
+                .font(.system(size: 28, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+                Text("Hier findest du alle deine Pflanzen auf einen Blick.")
                     .font(.system(size: 14, weight: .medium))
                     .foregroundColor(Color("DarkGreen").opacity(0.7))
             }
             Spacer()
 
             // Edit mode button
-            Button {
-                withAnimation { isEditMode.toggle() }
-            } label: {
-                Image(systemName: isEditMode ? "checkmark" : "arrow.up.arrow.down")
-                    .font(.system(size: 15, weight: .bold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .frame(width: 40, height: 40)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Circle())
+            if !plantStorage.plants.isEmpty {
+                Button {
+                    withAnimation { isEditMode.toggle() }
+                } label: {
+                    Image(systemName: isEditMode ? "checkmark" : "arrow.up.arrow.down")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .frame(width: 40, height: 40)
+                        .background(.ultraThinMaterial)
+                        .clipShape(Circle())
+                }
             }
 
             // Add menu (plant or room)
@@ -332,6 +290,150 @@ struct PlanView: View {
                     .clipShape(Circle())
             }
         }
+    }
+
+    // MARK: - Empty State
+
+    private var emptyCollectionState: some View {
+        ScrollView(showsIndicators: false) {
+            VStack(spacing: 24) {
+                emptyPlantIllustration
+                    .padding(.top, 34)
+
+                VStack(spacing: 10) {
+                    Text("Deine Sammlung ist noch leer")
+                        .font(.system(size: 21, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .multilineTextAlignment(.center)
+
+                    Text("Scanne deine erste Pflanze und erstelle deine persönliche Sammlung.")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.68))
+                        .multilineTextAlignment(.center)
+                        .lineSpacing(2)
+                        .frame(maxWidth: 290)
+                }
+
+                Button {
+                    NotificationCenter.default.post(name: .switchToTab, object: 2)
+                } label: {
+                    Label("Erste Pflanze scannen", systemImage: "plus")
+                        .font(.system(size: 15, weight: .bold))
+                        .foregroundColor(Color("HTWGreen"))
+                        .padding(.horizontal, 24)
+                        .padding(.vertical, 14)
+                        .background {
+                            Capsule()
+                                .fill(.ultraThinMaterial)
+                            Capsule()
+                                .fill(Color.white.opacity(0.32))
+                        }
+                        .clipShape(Capsule())
+                        .shadow(color: Color("DarkGreen").opacity(0.12), radius: 12, x: 0, y: 8)
+                }
+                .buttonStyle(.plain)
+
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("So funktioniert’s")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+
+                    VStack(spacing: 0) {
+                        emptyStep(icon: "camera", title: "1. Pflanze scannen", text: "Nutze die Kamera, um deine Pflanze zu erkennen.")
+                        Divider().padding(.leading, 78)
+                        emptyStep(icon: "leaf", title: "2. Zur Sammlung hinzufügen", text: "Speichere die Pflanze in deiner persönlichen Sammlung.")
+                        Divider().padding(.leading, 78)
+                        emptyStep(icon: "heart", title: "3. Besser pflegen", text: "Behalte den Überblick und erhalte individuelle Pflegetipps.")
+                    }
+                    .glassBox(cornerRadius: 14)
+                    .shadow(color: Color("DarkGreen").opacity(0.08), radius: 14, x: 0, y: 8)
+                }
+                .padding(.horizontal, 20)
+                .padding(.top, 8)
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.bottom, 118)
+        }
+    }
+
+    private var emptyPlantIllustration: some View {
+        ZStack {
+            Circle()
+                .fill(Color("HTWGreen").opacity(0.14))
+                .frame(width: 112, height: 112)
+                .offset(y: 18)
+
+            VStack(spacing: -4) {
+                Image(systemName: "camera.macro")
+                    .font(.system(size: 58, weight: .light))
+                    .foregroundColor(Color("DarkGreen").opacity(0.72))
+
+                Image(systemName: "shippingbox.fill")
+                    .font(.system(size: 48, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen").opacity(0.84))
+            }
+
+            ForEach(emptySparkleOffsets, id: \.x) { offset in
+                Image(systemName: "sparkle")
+                    .font(.system(size: offset.size, weight: .semibold))
+                    .foregroundColor(Color("HTWGreen").opacity(0.78))
+                    .offset(x: offset.x, y: offset.y)
+            }
+
+            Button {
+                NotificationCenter.default.post(name: .switchToTab, object: 2)
+            } label: {
+                Circle()
+                    .fill(.ultraThinMaterial)
+                    .frame(width: 54, height: 54)
+                    .overlay {
+                        Image(systemName: "plus")
+                            .font(.system(size: 25, weight: .medium))
+                            .foregroundColor(Color("HTWGreen"))
+                    }
+                    .shadow(color: Color("DarkGreen").opacity(0.12), radius: 8, x: 0, y: 4)
+            }
+            .buttonStyle(.plain)
+            .offset(x: 58, y: 54)
+        }
+        .frame(height: 170)
+    }
+
+    private var emptySparkleOffsets: [(x: CGFloat, y: CGFloat, size: CGFloat)] {
+        [
+            (-70, 20, 10),
+            (-52, -16, 8),
+            (68, -18, 9),
+            (78, 28, 8)
+        ]
+    }
+
+    private func emptyStep(icon: String, title: String, text: String) -> some View {
+        HStack(spacing: 16) {
+            Circle()
+                .fill(Color("HTWGreen").opacity(0.12))
+                .frame(width: 48, height: 48)
+                .overlay {
+                    Image(systemName: icon)
+                        .font(.system(size: 20, weight: .medium))
+                        .foregroundColor(Color("HTWGreen"))
+                }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(Color("DarkGreen"))
+
+                Text(text)
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundColor(Color("DarkGreen").opacity(0.68))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 15)
     }
 
     // MARK: - Plant Row
