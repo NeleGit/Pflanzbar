@@ -57,6 +57,14 @@ class PlantStorageService: ObservableObject {
         }
     }
 
+    // Mark a plant as fertilized (sets lastFertilized to now)
+    func fertilizePlant(id: UUID) {
+        if let index = plants.firstIndex(where: { $0.id == id }) {
+            plants[index].lastFertilized = Date()
+            savePlants()
+        }
+    }
+
     // Save a user photo for a plant and update the localImagePath
     func saveUserPhoto(_ image: UIImage, for plantId: UUID) {
         let fileName = "\(plantId.uuidString).jpg"
