@@ -41,13 +41,9 @@ struct PlantDetailSheet: View {
                         // Header: Image + Name + Room + Date
                         headerSection
 
-                        // Tab-like section headers (static for now)
-                        tabBar
-                            .padding(.top, 12)
-
                         // Content
                         VStack(alignment: .leading, spacing: 24) {
-                            // "Heute" Section
+                            // "Aufgaben" Section
                             todaySection
 
                             // "Pflanzen-Steckbrief" Section
@@ -239,36 +235,11 @@ struct PlantDetailSheet: View {
         .frame(height: 280)
     }
 
-    // MARK: - Tab Bar
-
-    private var tabBar: some View {
-        HStack(spacing: 12) {
-            tabButton(icon: "leaf", title: "Übersicht", active: true)
-            tabButton(icon: "drop", title: "Pflege", active: false)
-            tabButton(icon: "chart.bar", title: "Verlauf", active: false)
-        }
-        .padding(.horizontal, 20)
-    }
-
-    private func tabButton(icon: String, title: String, active: Bool) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: icon)
-                .font(.system(size: 12))
-            Text(title)
-                .font(.system(size: 13, weight: .medium))
-        }
-        .foregroundColor(active ? Color("DarkGreen") : Color("DarkGreen").opacity(0.4))
-        .padding(.horizontal, 14)
-        .padding(.vertical, 8)
-        .background(active ? Color("DarkGreen").opacity(0.08) : Color.clear)
-        .clipShape(Capsule())
-    }
-
-    // MARK: - Heute Section
+    // MARK: - Aufgaben Section
 
     private var todaySection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Heute")
+            Text("Aufgaben")
                 .font(.system(size: 18, weight: .bold))
                 .foregroundColor(Color("DarkGreen"))
 
@@ -286,7 +257,7 @@ struct PlantDetailSheet: View {
                 icon: "leaf.fill",
                 iconColor: Color("DarkGreen").opacity(0.6),
                 title: "Nächstes Mal düngen",
-                subtitle: "–",
+                subtitle: currentPlant.lastFertilized != nil ? "Zuletzt: \(formattedDate(currentPlant.lastFertilized!))" : "Noch nie",
                 urgent: false
             )
 
@@ -311,6 +282,19 @@ struct PlantDetailSheet: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(Color("HTWGreen"))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                }
+
+                // Fertilize now button
+                Button {
+                    plantStorage.fertilizePlant(id: plant.id)
+                } label: {
+                    Label("Düngen", systemImage: "leaf.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color("DarkGreen").opacity(0.15))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                 }
 
@@ -349,10 +333,6 @@ struct PlantDetailSheet: View {
             }
 
             Spacer()
-
-            Image(systemName: "chevron.right")
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundColor(Color("DarkGreen").opacity(0.3))
         }
         .padding(14)
         .glassBox(cornerRadius: 12)

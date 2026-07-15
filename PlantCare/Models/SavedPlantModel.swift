@@ -32,6 +32,8 @@ struct SavedPlantData: Codable, Identifiable {
     var wateringIntervalDays: Int?
     // Dusting
     var lastDusted: Date?
+    // Fertilizing
+    var lastFertilized: Date? = nil
     let addedAt: Date
 
     var displayName: String {
