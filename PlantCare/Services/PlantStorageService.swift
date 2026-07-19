@@ -46,6 +46,16 @@ class PlantStorageService: ObservableObject {
         if let index = plants.firstIndex(where: { $0.id == id }) {
             plants[index].lastWatered = Date()
             savePlants()
+
+            // Schedule next watering notification
+            if let nextDate = plants[index].nextWateringDate {
+                NotificationService.shared.scheduleWateringReminder(
+                    plantId: id.uuidString,
+                    plantName: plants[index].displayName,
+                    room: plants[index].room,
+                    nextWateringDate: nextDate
+                )
+            }
         }
     }
 

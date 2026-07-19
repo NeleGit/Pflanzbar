@@ -278,7 +278,7 @@ struct PlantDetailSheet: View {
                 } label: {
                     Label("Gießen", systemImage: "drop.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(Color("Sand"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(Color("HTWGreen"))

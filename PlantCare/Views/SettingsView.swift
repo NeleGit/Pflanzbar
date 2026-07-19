@@ -240,6 +240,25 @@ struct SettingsView: View {
                         .background(Color.blue)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
+
+                    // ⚠️ DEBUG ONLY – Test Push Notification (5 seconds)
+                    Button {
+                        NotificationService.shared.requestPermission()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                            NotificationService.shared.scheduleTestNotification()
+                        }
+                    } label: {
+                        HStack {
+                            Image(systemName: "bell.fill")
+                            Text("Push-Benachrichtigung testen (5 Sek.)")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.green.opacity(0.8))
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
                 }
 
             }

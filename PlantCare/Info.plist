@@ -5,20 +5,20 @@
 	<key>UIApplicationShortcutItems</key>
 	<array>
 		<dict>
-			<key>UIApplicationShortcutItemType</key>
-			<string>ScanPlant</string>
-			<key>UIApplicationShortcutItemTitle</key>
-			<string>Pflanze scannen</string>
 			<key>UIApplicationShortcutItemIconType</key>
 			<string>UIApplicationShortcutIconTypeCapturePhoto</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Pflanze scannen</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>ScanPlant</string>
 		</dict>
 		<dict>
-			<key>UIApplicationShortcutItemType</key>
-			<string>OpenCollection</string>
-			<key>UIApplicationShortcutItemTitle</key>
-			<string>Sammlung</string>
 			<key>UIApplicationShortcutItemIconType</key>
 			<string>UIApplicationShortcutIconTypeFavorite</string>
+			<key>UIApplicationShortcutItemTitle</key>
+			<string>Sammlung</string>
+			<key>UIApplicationShortcutItemType</key>
+			<string>OpenCollection</string>
 		</dict>
 	</array>
 </dict>
