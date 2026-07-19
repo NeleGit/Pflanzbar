@@ -3,8 +3,6 @@
 //  PlantCare
 //
 //  Created by Omid Mohammad on 22.05.26.
-//
-//  ⚠️ DO NOT commit this file to Git! Add to .gitignore
 
 import Foundation
 
