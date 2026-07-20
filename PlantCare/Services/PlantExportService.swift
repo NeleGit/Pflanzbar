@@ -42,7 +42,7 @@ class PlantExportService {
             let titleFont = UIFont.systemFont(ofSize: 24, weight: .bold)
             let titleAttributes: [NSAttributedString.Key: Any] = [
                 .font: titleFont,
-                .foregroundColor: UIColor(named: "DarkGreen") ?? .black
+                .foregroundColor: UIColor.black
             ]
             let title = plant.displayName
             let titleRect = CGRect(x: margin, y: yOffset, width: contentWidth, height: 30)
@@ -165,7 +165,7 @@ class PlantExportService {
 
             // Title
             let titleFont = UIFont.systemFont(ofSize: 28, weight: .bold)
-            let titleAttributes: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: UIColor(named: "DarkGreen") ?? .black]
+            let titleAttributes: [NSAttributedString.Key: Any] = [.font: titleFont, .foregroundColor: UIColor.black]
             "Meine Pflanzensammlung".draw(in: CGRect(x: margin, y: yOffset, width: contentWidth, height: 34), withAttributes: titleAttributes)
             yOffset += 40
 
@@ -244,14 +244,14 @@ class PlantExportService {
 
     private static func drawSectionHeader(_ text: String, at yOffset: CGFloat, margin: CGFloat) -> CGFloat {
         let font = UIFont.systemFont(ofSize: 16, weight: .semibold)
-        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor(named: "DarkGreen") ?? .black]
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: UIColor.black]
         text.draw(at: CGPoint(x: margin, y: yOffset), withAttributes: attributes)
         return yOffset + 24
     }
 
     private static func drawInfoRow(_ label: String, value: String, at yOffset: CGFloat, margin: CGFloat, width: CGFloat) -> CGFloat {
         let labelFont = UIFont.systemFont(ofSize: 12, weight: .medium)
-        let valueFont = UIFont.systemFont(ofSize: 12)
+        let valueFont = UIFont.systemFont(ofSize: 12, weight: .semibold)
         let labelAttributes: [NSAttributedString.Key: Any] = [.font: labelFont, .foregroundColor: UIColor.darkGray]
         let valueAttributes: [NSAttributedString.Key: Any] = [.font: valueFont, .foregroundColor: UIColor.black]
 
