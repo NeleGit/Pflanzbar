@@ -260,7 +260,56 @@ struct PlanView: View {
                 Button {
                     withAnimation { isEditMode.toggle() }
                 } label: {
-                    Image(systemName: isEditMode ? "checkmark" : "arrow.up.arrow.down")
+                    if isEditMode {
+                        Text("Fertig")
+                            .font(.system(size: 14, weight: .bold))
+                            .foregroundColor(Color("HTWGreen"))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 8)
+                            .background(.ultraThinMaterial)
+                            .overlay(
+                                Capsule()
+                                    .fill(Color.white.opacity(0.2))
+                            )
+                            .clipShape(Capsule())
+                    } else {
+                        Image(systemName: "arrow.up.arrow.down")
+                            .font(.system(size: 15, weight: .bold))
+                            .foregroundColor(Color("DarkGreen"))
+                            .frame(width: 40, height: 40)
+                            .background(.ultraThinMaterial)
+                            .clipShape(Circle())
+                    }
+                }
+
+                // Share button
+                Menu {
+                    Button {
+                        let pdfData = PlantExportService.generateCollectionPDF(
+                            plants: plantStorage.plants,
+                            rooms: plantStorage.rooms
+                        )
+                        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("Meine_Pflanzensammlung.pdf")
+                        try? pdfData.write(to: tempURL)
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                            presentShareSheet(items: [tempURL])
+                        }
+                    } label: {
+                        Label("Als PDF teilen", systemImage: "doc.richtext")
+                    }
+                    Button {
+                        if let jsonData = PlantExportService.exportJSON(plants: plantStorage.plants) {
+                            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("Meine_Pflanzensammlung.json")
+                            try? jsonData.write(to: tempURL)
+                            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) {
+                                presentShareSheet(items: [tempURL])
+                            }
+                        }
+                    } label: {
+                        Label("Als JSON teilen", systemImage: "curlybraces")
+                    }
+                } label: {
+                    Image(systemName: "square.and.arrow.up")
                         .font(.system(size: 15, weight: .bold))
                         .foregroundColor(Color("DarkGreen"))
                         .frame(width: 40, height: 40)
@@ -440,12 +489,12 @@ struct PlanView: View {
 
     private func plantRow(plant: SavedPlantData) -> some View {
         HStack(spacing: 0) {
-            // Left: Large plant image (local photo > API image > placeholder)
+            // Left: Large image
             if let localImage = plantStorage.loadUserPhoto(for: plant) {
                 Image(uiImage: localImage)
                     .resizable()
                     .scaledToFill()
-                    .frame(width: 130, height: 170)
+                    .frame(width: 140, height: 200)
                     .clipped()
                     .clipShape(RoundedRectangle(cornerRadius: 12))
             } else if let imageURL = plant.imageURL, let url = URL(string: imageURL) {
@@ -458,7 +507,7 @@ struct PlanView: View {
                         image
                             .resizable()
                             .scaledToFill()
-                            .frame(width: 130, height: 170)
+                            .frame(width: 140, height: 200)
                             .clipped()
                     case .failure:
                         plantImagePlaceholder
@@ -466,27 +515,27 @@ struct PlanView: View {
                         plantImagePlaceholder
                     }
                 }
-                .frame(width: 130, height: 170)
+                .frame(width: 140, height: 200)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
             } else {
                 plantImagePlaceholder
             }
 
-            // Right: Info section
-            VStack(alignment: .leading, spacing: 8) {
-                // Name + Three-dot menu
+            // Right: Name + 3 action rows
+            VStack(alignment: .leading, spacing: 10) {
+                // Name + Menu
                 HStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 2) {
+                    VStack(alignment: .leading, spacing: 3) {
                         Text(plant.displayName)
                             .font(.system(size: 18, weight: .bold))
                             .foregroundColor(Color("DarkGreen"))
+                            .lineLimit(2)
 
-                        // Health status
                         HStack(spacing: 4) {
                             Image(systemName: "heart.fill")
                                 .font(.system(size: 11))
                                 .foregroundColor(Color("HTWGreen"))
-                            Text("Gesundheitsstatus: Gut")
+                            Text("Gesundheit: Gut")
                                 .font(.system(size: 12, weight: .medium))
                                 .foregroundColor(Color("DarkGreen").opacity(0.7))
                         }
@@ -494,7 +543,6 @@ struct PlanView: View {
 
                     Spacer()
 
-                    // Three-dot menu
                     Menu {
                         Menu("Verschieben nach") {
                             ForEach(plantStorage.rooms.filter { $0 != (plant.room ?? "") }, id: \.self) { targetRoom in
@@ -503,9 +551,7 @@ struct PlanView: View {
                                 }
                             }
                         }
-
                         Divider()
-
                         Button("Löschen", systemImage: "trash", role: .destructive) {
                             plantToDelete = plant
                             showDeleteConfirmation = true
@@ -514,81 +560,100 @@ struct PlanView: View {
                         Image(systemName: "ellipsis")
                             .font(.system(size: 16, weight: .semibold))
                             .foregroundColor(Color("DarkGreen"))
-                            .frame(width: 34, height: 34)
+                            .frame(width: 32, height: 32)
                             .background(Color("DarkGreen").opacity(0.08))
                             .clipShape(Circle())
                     }
                 }
 
-                // Watering & Fertilizing schedule
-                HStack(spacing: 14) {
-                    HStack(spacing: 6) {
-                        Image(systemName: "drop")
-                            .font(.system(size: 14))
-                            .foregroundColor(plant.isWateringDue ? .red : Color("HTWGreen"))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Nächstes Gießen")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color("DarkGreen").opacity(0.5))
-                            Text(plant.wateringStatusLabel)
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(plant.isWateringDue ? .red : Color("DarkGreen"))
-                            if let nextDate = plant.nextWateringDate {
-                                Text("(\(formattedShortDate(nextDate)))")
-                                    .font(.system(size: 10))
-                                    .foregroundColor(Color("DarkGreen").opacity(0.4))
-                            }
-                        }
-                    }
+                Divider()
 
-                    Rectangle()
-                        .fill(Color("DarkGreen").opacity(0.1))
-                        .frame(width: 1, height: 36)
-
-                    HStack(spacing: 6) {
-                        Image(systemName: "leaf")
-                            .font(.system(size: 14))
-                            .foregroundColor(Color("DarkGreen").opacity(0.6))
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text("Nächstes Düngen")
-                                .font(.system(size: 10, weight: .medium))
-                                .foregroundColor(Color("DarkGreen").opacity(0.5))
-                            Text("–")
-                                .font(.system(size: 14, weight: .bold))
-                                .foregroundColor(Color("DarkGreen"))
-                        }
-                    }
-                }
-
-                // Action buttons
+                // 1. Gießen
                 HStack(spacing: 8) {
+                    Image(systemName: "drop.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(plant.isWateringDue ? .red : .blue)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Nächstes Gießen")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        Text(plant.wateringStatusLabel)
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(plant.isWateringDue ? .red : Color("DarkGreen"))
+                    }
+                    Spacer()
                     Button {
                         plantStorage.waterPlant(id: plant.id)
                     } label: {
-                        Label("Gießen", systemImage: "drop.fill")
-                            .font(.system(size: 12, weight: .semibold))
+                        Text("Gießen")
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundColor(Color("HTWGreen"))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color("HTWGreen").opacity(0.2))
+                            .background(Color("HTWGreen").opacity(0.15))
                             .clipShape(Capsule())
                     }
+                    .buttonStyle(.borderless)
+                }
 
+                // 2. Abstauben
+                HStack(spacing: 8) {
+                    Image(systemName: "sparkles")
+                        .font(.system(size: 16))
+                        .foregroundColor(.orange)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Zuletzt abgestaubt")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        Text(plant.lastDusted != nil ? formattedShortDate(plant.lastDusted!) : "Noch nie")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color("DarkGreen"))
+                    }
+                    Spacer()
                     Button {
                         plantStorage.dustPlant(id: plant.id)
                     } label: {
-                        Label("Abstauben", systemImage: "sparkles")
-                            .font(.system(size: 12, weight: .semibold))
+                        Text("Abstauben")
+                            .font(.system(size: 13, weight: .bold))
                             .foregroundColor(Color("HTWGreen"))
                             .padding(.horizontal, 12)
                             .padding(.vertical, 6)
-                            .background(Color("HTWGreen").opacity(0.1))
+                            .background(Color("HTWGreen").opacity(0.15))
                             .clipShape(Capsule())
                     }
+                    .buttonStyle(.borderless)
+                }
+
+                // 3. Düngen
+                HStack(spacing: 8) {
+                    Image(systemName: "leaf.fill")
+                        .font(.system(size: 16))
+                        .foregroundColor(Color("HTWGreen"))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Zuletzt gedüngt")
+                            .font(.system(size: 11, weight: .medium))
+                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        Text(plant.lastFertilized != nil ? formattedShortDate(plant.lastFertilized!) : "Noch nie")
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color("DarkGreen"))
+                    }
+                    Spacer()
+                    Button {
+                        plantStorage.fertilizePlant(id: plant.id)
+                    } label: {
+                        Text("Düngen")
+                            .font(.system(size: 13, weight: .bold))
+                            .foregroundColor(Color("HTWGreen"))
+                            .padding(.horizontal, 12)
+                            .padding(.vertical, 6)
+                            .background(Color("HTWGreen").opacity(0.15))
+                            .clipShape(Capsule())
+                    }
+                    .buttonStyle(.borderless)
                 }
             }
             .padding(.horizontal, 12)
-            .padding(.vertical, 10)
+            .padding(.vertical, 12)
         }
         .glassBox(cornerRadius: 14)
     }
@@ -606,13 +671,13 @@ struct PlanView: View {
 
             Circle()
                 .fill(Color("HTWGreen").opacity(0.12))
-                .frame(width: 86, height: 86)
+                .frame(width: 70, height: 70)
 
             Image(systemName: "leaf.fill")
-                .font(.system(size: 46, weight: .semibold))
+                .font(.system(size: 36, weight: .semibold))
                 .foregroundColor(Color("HTWGreen").opacity(0.72))
         }
-        .frame(width: 130, height: 170)
+        .frame(width: 140, height: 200)
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
 

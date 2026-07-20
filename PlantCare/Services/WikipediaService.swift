@@ -113,10 +113,18 @@ class WikipediaService {
 
     // Helper: Extract the intro (text before the first == section ==)
     private func extractIntro(from text: String) -> String {
+        var intro: String
         if let firstSection = text.range(of: "\n== ", options: .caseInsensitive) {
-            return String(text[..<firstSection.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+            intro = String(text[..<firstSection.lowerBound]).trimmingCharacters(in: .whitespacesAndNewlines)
+        } else {
+            intro = text
         }
-        return text
+        // Clean up empty or pronunciation-only parentheses like "() " or "( ) "
+        intro = intro.replacingOccurrences(of: "\\s*\\([^)]*[/ˈˌæɑːɒɔəɛɪiʊuːŋθðʃʒ]+[^)]*\\)", with: "", options: .regularExpression)
+        intro = intro.replacingOccurrences(of: "\\s*\\(\\s*\\)", with: "", options: .regularExpression)
+        // Clean up double spaces left behind
+        intro = intro.replacingOccurrences(of: "  ", with: " ")
+        return intro.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     // Helper: Extract a specific section from Wikipedia plain text

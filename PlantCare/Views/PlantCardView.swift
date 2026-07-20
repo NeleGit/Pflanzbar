@@ -7,6 +7,7 @@
 
 import SwiftData
 import SwiftUI
+import Translation
 
 // Plant info card as a navigable view (with back button)
 struct PlantCardView: View {
@@ -33,12 +34,20 @@ struct PlantCardView: View {
     var commonNames: [String]?
     var minSoilEc: Int?
     var maxSoilEc: Int?
+    var hideActions: Bool = false
 
     // Section collapse states
     @State private var showAboutSection: Bool = true
     @State private var showCultivationSection: Bool = false
     // Access shared storage
     @EnvironmentObject var plantStorage: PlantStorageService
+
+    // Translation
+    @State private var translatedDescription: String?
+    @State private var translatedCultivation: String?
+    @State private var translationConfig: TranslationSession.Configuration?
+    @State private var showGerman: Bool = false
+    @State private var isTranslating: Bool = false
 
     // Color based on confidence score
     private var confidenceColor: Color {
@@ -173,13 +182,34 @@ struct PlantCardView: View {
                     }
                 }
 
+                // Translate button
+                if !description.isEmpty {
+                    Button {
+                        showGerman.toggle()
+                        if showGerman && translatedDescription == nil {
+                            translationConfig = .init(source: .init(identifier: "en"), target: .init(identifier: "de"))
+                        }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "globe")
+                            Text(showGerman ? "Original anzeigen" : "Auf Deutsch übersetzen")
+                        }
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color("DarkGreen").opacity(0.08))
+                        .clipShape(Capsule())
+                    }
+                }
+
                 // About section (collapsible, expanded by default)
                 VStack(alignment: .leading, spacing: 8) {
                     Button {
                         withAnimation { showAboutSection.toggle() }
                     } label: {
                         HStack {
-                            Text("About")
+                            Text("Über diese Pflanze")
                                 .font(.system(size: 18, weight: .bold))
                                 .foregroundColor(Color("DarkGreen"))
                             Spacer()
@@ -190,7 +220,31 @@ struct PlantCardView: View {
                     }
 
                     if showAboutSection {
-                        FormattedWikiText(text: description)
+                        if description.isEmpty {
+                            HStack(spacing: 8) {
+                                Image(systemName: "info.circle")
+                                    .foregroundColor(Color("DarkGreen").opacity(0.4))
+                                Text("Keine Daten verfügbar. Scanne die Pflanze erneut für mehr Infos.")
+                                    .font(.system(size: 13))
+                                    .foregroundColor(Color("DarkGreen").opacity(0.5))
+                            }
+                            .padding(.vertical, 8)
+                        } else if showGerman {
+                            if let translated = translatedDescription {
+                                FormattedWikiText(text: translated)
+                            } else {
+                                HStack(spacing: 8) {
+                                    ProgressView()
+                                        .scaleEffect(0.8)
+                                    Text("Wird übersetzt...")
+                                        .font(.system(size: 13))
+                                        .foregroundColor(Color("DarkGreen").opacity(0.5))
+                                }
+                                .padding(.vertical, 8)
+                            }
+                        } else {
+                            FormattedWikiText(text: description)
+                        }
                     }
                 }
 
@@ -201,7 +255,7 @@ struct PlantCardView: View {
                             withAnimation { showCultivationSection.toggle() }
                         } label: {
                             HStack {
-                                Text("Cultivation")
+                                Text("Pflege-Tipps")
                                     .font(.system(size: 18, weight: .bold))
                                     .foregroundColor(Color("DarkGreen"))
                                 Spacer()
@@ -212,7 +266,22 @@ struct PlantCardView: View {
                         }
 
                         if showCultivationSection {
-                            FormattedWikiText(text: cultivation)
+                            if showGerman {
+                                if let translated = translatedCultivation {
+                                    FormattedWikiText(text: translated)
+                                } else {
+                                    HStack(spacing: 8) {
+                                        ProgressView()
+                                            .scaleEffect(0.8)
+                                        Text("Wird übersetzt...")
+                                            .font(.system(size: 13))
+                                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                                    }
+                                    .padding(.vertical, 8)
+                                }
+                            } else {
+                                FormattedWikiText(text: cultivation)
+                            }
                         }
                     }
                 }
@@ -229,15 +298,10 @@ struct PlantCardView: View {
                         Text("Auf Wikipedia ansehen")
                     }
                     .font(.system(size: 14, weight: .semibold))
-                    .foregroundColor(colorScheme == .dark ? .white.opacity(0.92) : Color("DarkGreen"))
+                    .foregroundColor(Color("HTWGreen"))
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 12)
-                    .background {
-                        Capsule()
-                            .fill(.ultraThinMaterial)
-                        Capsule()
-                            .fill(colorScheme == .dark ? Color.white.opacity(0.06) : Color.white.opacity(0.4))
-                    }
+                    .background(Color("HTWGreen").opacity(0.2))
                     .clipShape(Capsule())
                 }
                 .padding(.horizontal, 20)
@@ -249,32 +313,34 @@ struct PlantCardView: View {
         .navigationTitle(plantName)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
-            ToolbarItem(placement: .topBarLeading) {
-                Button {
-                    toggleWishlist()
-                } label: {
-                    Image(systemName: isOnWishlist ? "heart.fill" : "heart")
-                        .font(.system(size: 15, weight: .semibold))
-                        .foregroundColor(Color("DarkGreen"))
-                        .frame(width: 34, height: 34)
-                        .background(.ultraThinMaterial)
-                        .clipShape(Circle())
-                }
-            }
-            ToolbarItem(placement: .topBarTrailing) {
-                Button {
-                    showAddPlant = true
-                } label: {
-                    HStack(spacing: 6) {
-                        Image(systemName: "plus")
-                        Text("Sammlung")
+            if !hideActions {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button {
+                        toggleWishlist()
+                    } label: {
+                        Image(systemName: isOnWishlist ? "heart.fill" : "heart")
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundColor(Color("HTWGreen"))
+                            .frame(width: 34, height: 34)
+                            .background(Color("HTWGreen").opacity(0.2))
+                            .clipShape(Circle())
                     }
-                    .font(.system(size: 13, weight: .semibold))
-                    .foregroundColor(Color("DarkGreen"))
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 8)
-                    .background(.ultraThinMaterial)
-                    .clipShape(Capsule())
+                }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button {
+                        showAddPlant = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "plus")
+                            Text("Sammlung")
+                        }
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundColor(Color("HTWGreen"))
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .background(Color("HTWGreen").opacity(0.2))
+                        .clipShape(Capsule())
+                    }
                 }
             }
         }
@@ -284,12 +350,54 @@ struct PlantCardView: View {
                 scientificName: scientificName,
                 imageURL: imageURL,
                 maxLux: maxLux,
+                minLux: minLux,
                 maxSoilMoist: maxSoilMoist,
                 minTemp: minTemp,
                 maxTemp: maxTemp,
+                minHumidity: minHumidity,
                 maxHumidity: maxHumidity,
+                minSoilEc: minSoilEc,
+                maxSoilEc: maxSoilEc,
+                family: family,
+                commonNames: commonNames,
+                confidence: confidence,
+                wikiDescription: description,
+                cultivationText: cultivationText,
+                wikiURL: wikiURL,
                 storage: plantStorage
             )
+        }
+        .onAppear {
+            // Don't trigger translation on appear — wait for user to tap button
+        }
+        .translationTask(translationConfig) { session in
+            // Translate description (protect scientific name from translation)
+            if !description.isEmpty {
+                do {
+                    // Replace scientific name with placeholder before translation
+                    let placeholder = "###SCINAME###"
+                    var textToTranslate = description.replacingOccurrences(of: scientificName, with: placeholder)
+                    // Also protect common plant name
+                    textToTranslate = textToTranslate.replacingOccurrences(of: plantName, with: "###COMMON###")
+
+                    let descResponse = try await session.translate(textToTranslate)
+                    // Restore names after translation
+                    var result = descResponse.targetText.replacingOccurrences(of: placeholder, with: scientificName)
+                    result = result.replacingOccurrences(of: "###COMMON###", with: plantName)
+                    translatedDescription = result
+                } catch {
+                    translatedDescription = description
+                }
+            }
+            // Translate cultivation
+            if let cultivation = cultivationText, !cultivation.isEmpty {
+                do {
+                    let cultResponse = try await session.translate(cultivation)
+                    translatedCultivation = cultResponse.targetText
+                } catch {
+                    translatedCultivation = cultivation
+                }
+            }
         }
     }
 

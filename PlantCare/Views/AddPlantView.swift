@@ -14,10 +14,20 @@ struct AddPlantView: View {
     let scientificName: String
     let imageURL: String?
     var maxLux: Int?
+    var minLux: Int?
     var maxSoilMoist: Int?
     var minTemp: Int?
     var maxTemp: Int?
+    var minHumidity: Int?
     var maxHumidity: Int?
+    var minSoilEc: Int?
+    var maxSoilEc: Int?
+    var family: String?
+    var commonNames: [String]?
+    var confidence: Double?
+    var wikiDescription: String?
+    var cultivationText: String?
+    var wikiURL: String?
 
     // Form inputs
     @State private var nickname: String = ""
@@ -138,13 +148,16 @@ struct AddPlantView: View {
                     Button {
                         savePlant()
                     } label: {
-                        Text("Zur Sammlung hinzufügen")
-                            .font(.system(size: 17, weight: .bold))
-                            .foregroundColor(.white)
-                            .frame(maxWidth: .infinity)
-                            .padding(.vertical, 14)
-                            .background(Color("HTWGreen"))
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        HStack(spacing: 8) {
+                            Image(systemName: "leaf.fill")
+                            Text("Zur Sammlung hinzufügen")
+                        }
+                        .font(.system(size: 17, weight: .bold))
+                        .foregroundColor(Color("HTWGreen"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 16)
+                        .background(Color("HTWGreen").opacity(0.2))
+                        .clipShape(Capsule())
                     }
                     .padding(.top, 8)
                 }
@@ -381,10 +394,20 @@ struct AddPlantView: View {
             notes: notes.isEmpty ? nil : notes,
             imageURL: imageURL,
             maxLux: maxLux,
+            minLux: minLux,
             maxSoilMoist: maxSoilMoist,
             minTemp: minTemp,
             maxTemp: maxTemp,
+            minHumidity: minHumidity,
             maxHumidity: maxHumidity,
+            minSoilEc: minSoilEc,
+            maxSoilEc: maxSoilEc,
+            family: family,
+            commonNames: commonNames,
+            confidence: confidence,
+            wikiDescription: wikiDescription,
+            cultivationText: cultivationText,
+            wikiURL: wikiURL,
             lastWatered: Date(),
             wateringIntervalDays: nil,
             addedAt: Date()
