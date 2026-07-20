@@ -22,11 +22,23 @@ struct SavedPlantData: Codable, Identifiable {
     var localImagePath: String?
     // Care values from Plantbook
     var maxLux: Int?
+    var minLux: Int?
     var maxSoilMoist: Int?
     var minTemp: Int?
     var maxTemp: Int?
+    var minHumidity: Int?
     var maxHumidity: Int?
+    var minSoilEc: Int?
+    var maxSoilEc: Int?
     var petFriendly: String?
+    // PlantNet data
+    var family: String?
+    var commonNames: [String]?
+    var confidence: Double?
+    // Wikipedia data
+    var wikiDescription: String?
+    var cultivationText: String?
+    var wikiURL: String?
     // Watering
     var lastWatered: Date?
     var wateringIntervalDays: Int?
