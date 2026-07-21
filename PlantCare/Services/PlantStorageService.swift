@@ -8,6 +8,33 @@
 import Foundation
 import Combine
 import SwiftUI
+import WidgetKit
+
+private enum WidgetSharedStore {
+    static let appGroupIdentifier = "group.com.omid.pflanzbar-com.omid.pflanzbar"
+    static let tasksKey = "plantCareWidgetTasks"
+}
+
+private struct PlantCareWidgetTask: Codable, Hashable, Identifiable {
+    enum Kind: String, Codable {
+        case watering
+        case fertilizing
+        case dusting
+    }
+
+    let id: String
+    let plantName: String
+    let title: String
+    let subtitle: String
+    let kind: Kind
+    let isDueToday: Bool
+    let dueDate: Date
+}
+
+private struct PlantCareWidgetSnapshot: Codable {
+    let generatedAt: Date
+    let tasks: [PlantCareWidgetTask]
+}
 
 // Service that reads and writes plant collection as JSON
 class PlantStorageService: ObservableObject {
@@ -20,6 +47,8 @@ class PlantStorageService: ObservableObject {
     init() {
         loadPlants()
         loadRooms()
+        saveWidgetSnapshot()
+        
         // Sync watering events with Apple Calendar on launch
         CalendarSyncService.shared.syncAllPlants(plants)
     }
@@ -207,6 +236,7 @@ class PlantStorageService: ObservableObject {
         guard let data = try? encoder.encode(plants) else { return }
         let url = getFileURL(plantsFileName)
         try? data.write(to: url)
+        saveWidgetSnapshot()
     }
 
     private func loadPlants() {
@@ -236,6 +266,105 @@ class PlantStorageService: ObservableObject {
     // Get file URL in Documents directory
     private func getFileURL(_ fileName: String) -> URL {
         let documentsPath = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return documentsPath.appendingPathComponent(fileName)
+        let documentsURL = documentsPath.appendingPathComponent(fileName)
+
+        guard let sharedPath = FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: WidgetSharedStore.appGroupIdentifier) else {
+            return documentsURL
+        }
+
+        let sharedURL = sharedPath.appendingPathComponent(fileName)
+        if !FileManager.default.fileExists(atPath: sharedURL.path),
+           FileManager.default.fileExists(atPath: documentsURL.path) {
+            try? FileManager.default.copyItem(at: documentsURL, to: sharedURL)
+        }
+
+        return sharedURL
+    }
+
+    private func saveWidgetSnapshot() {
+        let snapshot = PlantCareWidgetSnapshot(generatedAt: Date(), tasks: buildWidgetTasks())
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+
+        guard
+            let data = try? encoder.encode(snapshot),
+            let defaults = UserDefaults(suiteName: WidgetSharedStore.appGroupIdentifier)
+        else {
+            return
+        }
+
+        defaults.set(data, forKey: WidgetSharedStore.tasksKey)
+        WidgetCenter.shared.reloadTimelines(ofKind: "PlantCareTaskWidget")
+    }
+
+    private func buildWidgetTasks() -> [PlantCareWidgetTask] {
+        let today = Calendar.current.startOfDay(for: Date())
+
+        return plants
+            .flatMap { plant in
+                widgetTasks(for: plant, today: today)
+            }
+            .filter { $0.kind == .watering && $0.isDueToday }
+            .sorted { lhs, rhs in
+                if lhs.dueDate == rhs.dueDate {
+                    return lhs.title < rhs.title
+                }
+                return lhs.dueDate < rhs.dueDate
+            }
+            .prefix(5)
+            .map { $0 }
+    }
+
+    private func widgetTasks(for plant: SavedPlantData, today: Date) -> [PlantCareWidgetTask] {
+        let displayName = plant.displayName
+        let wateringDate = plant.nextWateringDate ?? today
+        let fertilizingDate = Calendar.current.date(byAdding: .day, value: 14, to: plant.lastFertilized ?? plant.addedAt) ?? today
+        let dustingDate = Calendar.current.date(byAdding: .day, value: 5, to: plant.lastDusted ?? plant.addedAt) ?? today
+
+        return [
+            PlantCareWidgetTask(
+                id: "\(plant.id.uuidString)-watering",
+                plantName: displayName,
+                title: "\(displayName) gießen",
+                subtitle: widgetSubtitle(for: wateringDate, today: today),
+                kind: .watering,
+                isDueToday: Calendar.current.isDate(wateringDate, inSameDayAs: today) || wateringDate < today,
+                dueDate: wateringDate
+            ),
+            PlantCareWidgetTask(
+                id: "\(plant.id.uuidString)-fertilizing",
+                plantName: displayName,
+                title: "\(displayName) düngen",
+                subtitle: widgetSubtitle(for: fertilizingDate, today: today),
+                kind: .fertilizing,
+                isDueToday: Calendar.current.isDate(fertilizingDate, inSameDayAs: today) || fertilizingDate < today,
+                dueDate: fertilizingDate
+            ),
+            PlantCareWidgetTask(
+                id: "\(plant.id.uuidString)-dusting",
+                plantName: displayName,
+                title: "\(displayName) Blätter abwischen",
+                subtitle: widgetSubtitle(for: dustingDate, today: today),
+                kind: .dusting,
+                isDueToday: Calendar.current.isDate(dustingDate, inSameDayAs: today) || dustingDate < today,
+                dueDate: dustingDate
+            )
+        ]
+    }
+
+    private func widgetSubtitle(for dueDate: Date, today: Date) -> String {
+        let dueDay = Calendar.current.startOfDay(for: dueDate)
+        let days = Calendar.current.dateComponents([.day], from: today, to: dueDay).day ?? 0
+
+        switch days {
+        case ..<0:
+            return "Heute"
+        case 0:
+            return "Heute"
+        case 1:
+            return "Morgen"
+        default:
+            return "In \(days) Tagen"
+        }
     }
 }

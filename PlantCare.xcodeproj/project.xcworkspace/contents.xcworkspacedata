@@ -4,4 +4,11 @@
    <FileRef
       location = "self:">
    </FileRef>
+   <Group
+      location = "group:PlantCareWidgetExtension"
+      name = "PlantCareWidgetExtension">
+      <FileRef
+         location = "group:PlantCareTaskWidget.swift">
+      </FileRef>
+   </Group>
 </Workspace>
