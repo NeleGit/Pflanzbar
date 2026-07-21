@@ -57,6 +57,18 @@ struct MainView: View {
                 selectedTab = tab
             }
         }
+        .onOpenURL { url in
+            guard url.scheme == "plantcare" else { return }
+            if url.host == "collection" {
+                selectedTab = 3
+            } else if url.host == "scan" {
+                selectedTab = 2
+            } else if url.host == "discover" {
+                selectedTab = 1
+            } else if url.host == "home" {
+                selectedTab = 0
+            }
+        }
     }
 }
 
