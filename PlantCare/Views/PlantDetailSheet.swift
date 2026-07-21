@@ -18,6 +18,9 @@ struct PlantDetailSheet: View {
     @State private var showCamera: Bool = false
     @State private var showImageSourceSheet: Bool = false
     @State private var selectedImage: UIImage?
+    @State private var showPlantCard: Bool = false
+    @State private var showShareSheet: Bool = false
+    @State private var shareItems: [Any] = []
 
     // Live plant data (updates immediately after save)
     private var currentPlant: SavedPlantData {
@@ -45,6 +48,12 @@ struct PlantDetailSheet: View {
                         VStack(alignment: .leading, spacing: 24) {
                             // "Aufgaben" Section
                             todaySection
+
+                            // "Pflanzenkarte" Button
+                            plantCardSection
+
+                            // "Teilen & Exportieren" Section
+                            exportSection
 
                             // "Pflanzen-Steckbrief" Section
                             profileSection
@@ -78,12 +87,26 @@ struct PlantDetailSheet: View {
                         }
                         withAnimation { isEditing.toggle() }
                     } label: {
-                        Image(systemName: isEditing ? "checkmark" : "pencil")
-                            .font(.system(size: 15, weight: .bold))
-                            .foregroundColor(Color("DarkGreen"))
-                            .frame(width: 36, height: 36)
-                            .background(.ultraThinMaterial)
-                            .clipShape(Circle())
+                        if isEditing {
+                            Text("Fertig")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(Color("HTWGreen"))
+                                .padding(.horizontal, 14)
+                                .padding(.vertical, 8)
+                                .background(.ultraThinMaterial)
+                                .overlay(
+                                    Capsule()
+                                        .fill(Color.white.opacity(0.2))
+                                )
+                                .clipShape(Capsule())
+                        } else {
+                            Image(systemName: "pencil")
+                                .font(.system(size: 15, weight: .bold))
+                                .foregroundColor(Color("DarkGreen"))
+                                .frame(width: 36, height: 36)
+                                .background(.ultraThinMaterial)
+                                .clipShape(Circle())
+                        }
                     }
                 }
                 .padding(.horizontal, 20)
@@ -246,7 +269,7 @@ struct PlantDetailSheet: View {
             // Watering
             careActionRow(
                 icon: "drop.fill",
-                iconColor: currentPlant.isWateringDue ? .red : Color("HTWGreen"),
+                iconColor: currentPlant.isWateringDue ? .red : .blue,
                 title: "Nächste Wässerung",
                 subtitle: currentPlant.wateringStatusLabel,
                 urgent: currentPlant.isWateringDue
@@ -255,7 +278,7 @@ struct PlantDetailSheet: View {
             // Fertilizing
             careActionRow(
                 icon: "leaf.fill",
-                iconColor: Color("DarkGreen").opacity(0.6),
+                iconColor: Color("HTWGreen"),
                 title: "Nächstes Mal düngen",
                 subtitle: currentPlant.lastFertilized != nil ? "Zuletzt: \(formattedDate(currentPlant.lastFertilized!))" : "Noch nie",
                 urgent: false
@@ -264,7 +287,7 @@ struct PlantDetailSheet: View {
             // Dusting
             careActionRow(
                 icon: "sparkles",
-                iconColor: Color("DarkGreen").opacity(0.6),
+                iconColor: .orange,
                 title: "Blatt abstauben",
                 subtitle: currentPlant.lastDusted != nil ? "Zuletzt: \(formattedDate(currentPlant.lastDusted!))" : "Noch nie",
                 urgent: false
@@ -278,11 +301,15 @@ struct PlantDetailSheet: View {
                 } label: {
                     Label("Gießen", systemImage: "drop.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(.white)
+                        .foregroundColor(Color("HTWGreen"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color("HTWGreen"))
+                        .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color.white.opacity(0.2))
+                        )
                 }
 
                 // Fertilize now button
@@ -291,11 +318,15 @@ struct PlantDetailSheet: View {
                 } label: {
                     Label("Düngen", systemImage: "leaf.fill")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color("DarkGreen"))
+                        .foregroundColor(Color("HTWGreen"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color("DarkGreen").opacity(0.15))
+                        .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color.white.opacity(0.2))
+                        )
                 }
 
                 // Dust now button
@@ -304,11 +335,15 @@ struct PlantDetailSheet: View {
                 } label: {
                     Label("Abstauben", systemImage: "sparkles")
                         .font(.system(size: 14, weight: .semibold))
-                        .foregroundColor(Color("DarkGreen"))
+                        .foregroundColor(Color("HTWGreen"))
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
-                        .background(Color("DarkGreen").opacity(0.15))
+                        .background(.ultraThinMaterial)
                         .clipShape(RoundedRectangle(cornerRadius: 10))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: 10)
+                                .fill(Color.white.opacity(0.2))
+                        )
                 }
             }
         }
@@ -336,6 +371,134 @@ struct PlantDetailSheet: View {
         }
         .padding(14)
         .glassBox(cornerRadius: 12)
+    }
+
+    // MARK: - Pflanzenkarte Section
+
+    private var plantCardSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Pflanzenkarte")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+
+            Button {
+                showPlantCard = true
+            } label: {
+                HStack(spacing: 14) {
+                    Image(systemName: "doc.text.magnifyingglass")
+                        .font(.system(size: 20))
+                        .foregroundColor(Color("HTWGreen"))
+                        .frame(width: 40, height: 40)
+                        .background(Color("HTWGreen").opacity(0.12))
+                        .clipShape(Circle())
+
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Detaillierte Pflanzeninfos")
+                            .font(.system(size: 15, weight: .medium))
+                            .foregroundColor(Color("DarkGreen"))
+                        Text("Pflegewerte, Beschreibung & Tipps")
+                            .font(.system(size: 13))
+                            .foregroundColor(Color("DarkGreen").opacity(0.5))
+                    }
+
+                    Spacer()
+
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen").opacity(0.4))
+                }
+                .padding(14)
+                .glassBox(cornerRadius: 12)
+            }
+            .buttonStyle(.plain)
+        }
+        .sheet(isPresented: $showPlantCard) {
+            NavigationStack {
+                PlantCardView(
+                    plantName: currentPlant.name,
+                    scientificName: currentPlant.scientificName,
+                    imageURL: currentPlant.imageURL,
+                    description: currentPlant.wikiDescription ?? "",
+                    cultivationText: currentPlant.cultivationText,
+                    wikiURL: currentPlant.wikiURL,
+                    minLux: currentPlant.minLux,
+                    maxLux: currentPlant.maxLux,
+                    minTemp: currentPlant.minTemp,
+                    maxTemp: currentPlant.maxTemp,
+                    minHumidity: currentPlant.minHumidity,
+                    maxHumidity: currentPlant.maxHumidity,
+                    maxSoilMoist: currentPlant.maxSoilMoist,
+                    confidence: currentPlant.confidence,
+                    family: currentPlant.family,
+                    commonNames: currentPlant.commonNames,
+                    minSoilEc: currentPlant.minSoilEc,
+                    maxSoilEc: currentPlant.maxSoilEc,
+                    hideActions: true
+                )
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button {
+                            showPlantCard = false
+                        } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .font(.system(size: 24))
+                                .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // MARK: - Export Section
+
+    private var exportSection: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Teilen & Exportieren")
+                .font(.system(size: 18, weight: .bold))
+                .foregroundColor(Color("DarkGreen"))
+
+            HStack(spacing: 10) {
+                // PDF Export
+                Button {
+                    let pdfData = PlantExportService.generatePDF(for: currentPlant)
+                    let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(currentPlant.displayName).pdf")
+                    try? pdfData.write(to: tempURL)
+                    presentShareSheet(items: [tempURL])
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "doc.richtext")
+                        Text("Als PDF")
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color("HTWGreen"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color("HTWGreen").opacity(0.2))
+                    .clipShape(Capsule())
+                }
+
+                // JSON Export
+                Button {
+                    if let jsonData = PlantExportService.exportJSON(plant: currentPlant) {
+                        let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("\(currentPlant.displayName).json")
+                        try? jsonData.write(to: tempURL)
+                        presentShareSheet(items: [tempURL])
+                    }
+                } label: {
+                    HStack(spacing: 6) {
+                        Image(systemName: "curlybraces")
+                        Text("Als JSON")
+                    }
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundColor(Color("HTWGreen"))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 12)
+                    .background(Color("HTWGreen").opacity(0.2))
+                    .clipShape(Capsule())
+                }
+            }
+        }
     }
 
     // MARK: - Pflanzen-Steckbrief
@@ -594,4 +757,32 @@ struct CameraImagePicker: UIViewControllerRepresentable {
             picker.dismiss(animated: true)
         }
     }
+}
+
+
+// MARK: - Activity View Controller (Share Sheet)
+struct ActivityViewController: UIViewControllerRepresentable {
+    let activityItems: [Any]
+    var applicationActivities: [UIActivity]? = nil
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: activityItems, applicationActivities: applicationActivities)
+    }
+
+    func updateUIViewController(_ uiViewController: UIActivityViewController, context: Context) {}
+}
+
+// Helper to present share sheet imperatively (avoids SwiftUI timing issues)
+func presentShareSheet(items: [Any]) {
+    guard let windowScene = UIApplication.shared.connectedScenes.first as? UIWindowScene,
+          let rootVC = windowScene.windows.first?.rootViewController else { return }
+    
+    // Find the topmost presented controller
+    var topVC = rootVC
+    while let presented = topVC.presentedViewController {
+        topVC = presented
+    }
+    
+    let activityVC = UIActivityViewController(activityItems: items, applicationActivities: nil)
+    topVC.present(activityVC, animated: true)
 }

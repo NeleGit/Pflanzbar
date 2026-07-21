@@ -8,6 +8,7 @@
 import SwiftUI
 import AVFoundation
 import Photos
+import UniformTypeIdentifiers
 import CoreLocation
 import EventKit
 import TipKit
@@ -20,6 +21,9 @@ struct SettingsView: View {
     @State private var notificationsEnabled: Bool = true
     // Default reminder time
     @State private var reminderTime: Date = Date()
+    // Import
+    @State private var showImportPicker: Bool = false
+    @State private var importResultMessage: String? = nil
     // Permission states
     @State private var cameraStatus: String = "..."
     @State private var photosStatus: String = "..."
@@ -109,6 +113,96 @@ struct SettingsView: View {
                         }
                         .padding()
                         .glassBox(cornerRadius: 14)
+                    }
+                }
+
+                // Section 4: Export Collection
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Sammlung exportieren")
+                        .font(.system(size: 16, weight: .bold))
+                        .foregroundColor(Color("DarkGreen"))
+
+                    HStack(spacing: 10) {
+                        // PDF Export
+                        Button {
+                            let pdfData = PlantExportService.generateCollectionPDF(
+                                plants: plantStorage.plants,
+                                rooms: plantStorage.rooms
+                            )
+                            let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("Meine_Pflanzensammlung.pdf")
+                            try? pdfData.write(to: tempURL)
+                            presentShareSheet(items: [tempURL])
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "doc.richtext")
+                                Text("Als PDF")
+                            }
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color("HTWGreen"))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color("HTWGreen").opacity(0.2))
+                            .clipShape(Capsule())
+                        }
+
+                        // JSON Export
+                        Button {
+                            if let jsonData = PlantExportService.exportJSON(plants: plantStorage.plants) {
+                                let tempURL = FileManager.default.temporaryDirectory.appendingPathComponent("Meine_Pflanzensammlung.json")
+                                try? jsonData.write(to: tempURL)
+                                presentShareSheet(items: [tempURL])
+                            }
+                        } label: {
+                            HStack(spacing: 6) {
+                                Image(systemName: "curlybraces")
+                                Text("Als JSON")
+                            }
+                            .font(.system(size: 14, weight: .semibold))
+                            .foregroundColor(Color("HTWGreen"))
+                            .frame(maxWidth: .infinity)
+                            .padding(.vertical, 12)
+                            .background(Color("HTWGreen").opacity(0.2))
+                            .clipShape(Capsule())
+                        }
+                    }
+
+                    Text("\(plantStorage.plants.count) Pflanzen in \(plantStorage.rooms.count) Räumen")
+                        .font(.system(size: 12))
+                        .foregroundColor(Color("DarkGreen").opacity(0.5))
+
+                    // Import button
+                    Button {
+                        showImportPicker = true
+                    } label: {
+                        HStack(spacing: 6) {
+                            Image(systemName: "square.and.arrow.down")
+                            Text("Sammlung importieren (JSON)")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(Color("DarkGreen"))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color("DarkGreen").opacity(0.08))
+                        .clipShape(Capsule())
+                    }
+
+                    if let message = importResultMessage {
+                        Text(message)
+                            .font(.system(size: 12, weight: .medium))
+                            .foregroundColor(Color("HTWGreen"))
+                    }
+                }
+                .fileImporter(isPresented: $showImportPicker, allowedContentTypes: [.json]) { result in
+                    switch result {
+                    case .success(let url):
+                        guard url.startAccessingSecurityScopedResource() else { return }
+                        defer { url.stopAccessingSecurityScopedResource() }
+                        if let data = try? Data(contentsOf: url) {
+                            let count = plantStorage.importPlants(from: data)
+                            importResultMessage = count > 0 ? "✅ \(count) Pflanze(n) importiert!" : "Keine neuen Pflanzen (bereits vorhanden)"
+                        }
+                    case .failure:
+                        importResultMessage = "❌ Import fehlgeschlagen"
                     }
                 }
 
@@ -238,6 +332,25 @@ struct SettingsView: View {
                         .frame(maxWidth: .infinity)
                         .padding(.vertical, 12)
                         .background(Color.blue)
+                        .clipShape(RoundedRectangle(cornerRadius: 10))
+                    }
+
+                    // ⚠️ DEBUG ONLY – Test Push Notification (5 seconds)
+                    Button {
+                        NotificationService.shared.requestPermission()
+                        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+                            NotificationService.shared.scheduleTestNotification()
+                        }
+                    } label: {
+                        HStack {
+                            Image(systemName: "bell.fill")
+                            Text("Push-Benachrichtigung testen (5 Sek.)")
+                        }
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 12)
+                        .background(Color.green.opacity(0.8))
                         .clipShape(RoundedRectangle(cornerRadius: 10))
                     }
                 }

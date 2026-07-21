@@ -48,6 +48,9 @@ class PlantStorageService: ObservableObject {
         loadPlants()
         loadRooms()
         saveWidgetSnapshot()
+        
+        // Sync watering events with Apple Calendar on launch
+        CalendarSyncService.shared.syncAllPlants(plants)
     }
 
     // MARK: - Plants
@@ -57,15 +60,55 @@ class PlantStorageService: ObservableObject {
         savePlants()
     }
 
+    // Import plants from JSON data (merges, skips duplicates by scientificName)
+    func importPlants(from data: Data) -> Int {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        
+        // Try decoding as array first, then as single plant
+        var importedPlants: [SavedPlantData] = []
+        if let plantsArray = try? decoder.decode([SavedPlantData].self, from: data) {
+            importedPlants = plantsArray
+        } else if let singlePlant = try? decoder.decode(SavedPlantData.self, from: data) {
+            importedPlants = [singlePlant]
+        } else {
+            return 0
+        }
+
+        var addedCount = 0
+        for var plant in importedPlants {
+            // Give new ID to avoid conflicts
+            plant.id = UUID()
+            // Check if already exists (by scientific name + room)
+            let exists = plants.contains { $0.scientificName == plant.scientificName && $0.room == plant.room }
+            if !exists {
+                plants.append(plant)
+                // Add room if not yet known
+                if let room = plant.room, !room.isEmpty, !rooms.contains(room) {
+                    rooms.append(room)
+                }
+                addedCount += 1
+            }
+        }
+
+        if addedCount > 0 {
+            savePlants()
+            saveRooms()
+        }
+        return addedCount
+    }
+
     func removePlant(id: UUID) {
         plants.removeAll { $0.id == id }
         savePlants()
+        CalendarSyncService.shared.removeEvent(for: id)
     }
 
     func updatePlant(_ plant: SavedPlantData) {
         if let index = plants.firstIndex(where: { $0.id == plant.id }) {
             plants[index] = plant
             savePlants()
+            CalendarSyncService.shared.syncPlant(plants[index])
         }
     }
 
@@ -74,6 +117,19 @@ class PlantStorageService: ObservableObject {
         if let index = plants.firstIndex(where: { $0.id == id }) {
             plants[index].lastWatered = Date()
             savePlants()
+
+            // Schedule next watering notification
+            if let nextDate = plants[index].nextWateringDate {
+                NotificationService.shared.scheduleWateringReminder(
+                    plantId: id.uuidString,
+                    plantName: plants[index].displayName,
+                    room: plants[index].room,
+                    nextWateringDate: nextDate
+                )
+            }
+
+            // Sync with calendar
+            CalendarSyncService.shared.syncPlant(plants[index])
         }
     }
 

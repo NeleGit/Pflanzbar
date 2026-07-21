@@ -105,7 +105,7 @@ final class PermissionCoordinator: NSObject, CLLocationManagerDelegate {
     }
 
     private func requestCalendarPermission() {
-        eventStore.requestWriteOnlyAccessToEvents { _, error in
+        eventStore.requestFullAccessToEvents { _, error in
             if let error {
                 print("Calendar permission request failed: \(error.localizedDescription)")
             }

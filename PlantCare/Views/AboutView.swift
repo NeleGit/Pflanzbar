@@ -87,6 +87,39 @@ struct AboutView: View {
                     }
                     .glassBox(cornerRadius: 14)
                 }
+
+                // Apple Frameworks
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Apple Frameworks")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        .textCase(.uppercase)
+
+                    VStack(spacing: 0) {
+                        frameworkRow(name: "SwiftUI", description: "Benutzeroberfläche & Navigation", icon: "swift")
+                        Divider()
+                        frameworkRow(name: "SwiftData", description: "Lokale Datenpersistenz (Wunschliste)", icon: "cylinder.split.1x2")
+                        Divider()
+                        frameworkRow(name: "Translation", description: "On-Device Übersetzung (EN → DE)", icon: "globe")
+                        Divider()
+                        frameworkRow(name: "TipKit", description: "Onboarding-Tipps & Hinweise", icon: "lightbulb")
+                        Divider()
+                        frameworkRow(name: "AVFoundation", description: "Kamera-Zugriff & Foto-Aufnahme", icon: "camera")
+                        Divider()
+                        frameworkRow(name: "CoreLocation", description: "Standort für Wetterdaten", icon: "location")
+                        Divider()
+                        frameworkRow(name: "UserNotifications", description: "Gieß-Erinnerungen als Push", icon: "bell")
+                        Divider()
+                        frameworkRow(name: "PhotosUI", description: "Foto-Picker aus Mediathek", icon: "photo")
+                        Divider()
+                        frameworkRow(name: "EventKit", description: "Kalender-Integration", icon: "calendar")
+                        Divider()
+                        frameworkRow(name: "Combine", description: "Reaktive Events & Tab-Navigation", icon: "arrow.triangle.branch")
+                        Divider()
+                        frameworkRow(name: "UIKit", description: "Kamera-Picker & System-Integration", icon: "iphone")
+                    }
+                    .glassBox(cornerRadius: 14)
+                }
             }
             .padding(.horizontal, 20)
             .padding(.top, 20)
@@ -131,6 +164,25 @@ struct AboutView: View {
             }
             .padding()
         }
+    }
+
+    private func frameworkRow(name: String, description: String, icon: String) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 14))
+                .foregroundColor(Color("HTWGreen"))
+                .frame(width: 24)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(name)
+                    .font(.system(size: 15, weight: .medium))
+                    .foregroundColor(Color("DarkGreen"))
+                Text(description)
+                    .font(.system(size: 12))
+                    .foregroundColor(Color("DarkGreen").opacity(0.5))
+            }
+            Spacer()
+        }
+        .padding()
     }
 }
 
