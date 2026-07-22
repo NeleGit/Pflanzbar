@@ -49,6 +49,35 @@ struct AboutView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .glassBox(cornerRadius: 14)
                 }
+                
+                // Our mission
+                VStack(alignment: .leading, spacing: 12) {
+                    Text("Unsere Mission")
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundColor(Color("DarkGreen").opacity(0.5))
+                        .textCase(.uppercase)
+
+                    VStack(spacing: 0) {
+                        missionRow(
+                            icon: "leaf.fill",
+                            title: "Pflanzenwissen für alle",
+                            text: "Wir machen Pflanzenpflege verständlich, nachhaltig und übersichtlich – ganz ohne Paywall."
+                        )
+                        Divider()
+                        missionRow(
+                            icon: "camera.viewfinder",
+                            title: "Pflanzen entdecken",
+                            text: "Beim Spazierengehen oder Gärtnern kannst du unbekannte Pflanzen scannen und mehr über sie lernen."
+                        )
+                        Divider()
+                        missionRow(
+                            icon: "heart.fill",
+                            title: "Nachhaltig pflegen",
+                            text: "Wir möchten Interesse an Pflanzen stärken und Wissen vermitteln, das im Alltag wirklich hilft."
+                        )
+                    }
+                    .glassBox(cornerRadius: 14)
+                }
 
                 // Team
                 VStack(alignment: .leading, spacing: 12) {
@@ -142,6 +171,31 @@ struct AboutView: View {
                 .font(.system(size: 15))
                 .foregroundColor(Color("DarkGreen"))
             Spacer()
+        }
+        .padding()
+    }
+
+    private func missionRow(icon: String, title: String, text: String) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: icon)
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(Color("HTWGreen"))
+                .frame(width: 26, height: 26)
+                .background(Color("HTWGreen").opacity(0.12))
+                .clipShape(Circle())
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundColor(Color("DarkGreen"))
+
+                Text(text)
+                    .font(.system(size: 13))
+                    .foregroundColor(Color("DarkGreen").opacity(0.64))
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+
+            Spacer(minLength: 0)
         }
         .padding()
     }
