@@ -26,6 +26,7 @@ struct HomeView: View {
     @State private var weather: WeatherData?
     @State private var weatherErrorMessage: String?
     @State private var isLoadingWeather: Bool = true
+    @State private var showUpcomingReminders: Bool = false
     @StateObject private var locationManager = HomeLocationManager()
     private let weatherService = WeatherService()
 
@@ -83,8 +84,7 @@ struct HomeView: View {
             }
             Spacer()
             Button {
-                // Navigate to settings (notifications)
-                NotificationCenter.default.post(name: .switchToTab, object: 4)
+                showUpcomingReminders = true
             } label: {
                 Image(systemName: "bell.fill")
                     .font(.system(size: 17, weight: .semibold))
@@ -94,6 +94,9 @@ struct HomeView: View {
                     .clipShape(Circle())
             }
             .accessibilityLabel("Benachrichtigungen")
+            .sheet(isPresented: $showUpcomingReminders) {
+                upcomingRemindersSheet
+            }
         }
     }
 
@@ -377,6 +380,73 @@ struct HomeView: View {
         }
         .padding(14)
         .glassBox(cornerRadius: 14)
+    }
+
+    // MARK: - Upcoming Reminders Sheet
+
+    private var upcomingRemindersSheet: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    let upcoming = plantStorage.plants
+                        .filter { $0.nextWateringDate != nil }
+                        .sorted { ($0.daysUntilWatering ?? 999) < ($1.daysUntilWatering ?? 999) }
+
+                    if upcoming.isEmpty {
+                        VStack(spacing: 12) {
+                            Image(systemName: "bell.slash")
+                                .font(.system(size: 40))
+                                .foregroundColor(Color("DarkGreen").opacity(0.3))
+                            Text("Keine anstehenden Erinnerungen")
+                                .font(.system(size: 15, weight: .medium))
+                                .foregroundColor(Color("DarkGreen").opacity(0.6))
+                        }
+                        .frame(maxWidth: .infinity)
+                        .padding(.top, 60)
+                    } else {
+                        ForEach(upcoming) { plant in
+                            HStack(spacing: 12) {
+                                Image(systemName: "drop.fill")
+                                    .font(.system(size: 16))
+                                    .foregroundColor(plant.isWateringDue ? .red : .blue)
+
+                                VStack(alignment: .leading, spacing: 2) {
+                                    Text(plant.displayName)
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundColor(Color("DarkGreen"))
+                                    Text(plant.wateringStatusLabel)
+                                        .font(.system(size: 13))
+                                        .foregroundColor(plant.isWateringDue ? .red : Color("DarkGreen").opacity(0.6))
+                                }
+
+                                Spacer()
+
+                                if let room = plant.room, !room.isEmpty {
+                                    Text(room)
+                                        .font(.system(size: 12))
+                                        .foregroundColor(Color("DarkGreen").opacity(0.4))
+                                }
+                            }
+                            .padding(12)
+                            .glassBox(cornerRadius: 10)
+                        }
+                    }
+                }
+                .padding(20)
+            }
+            .background(Color("Sand").ignoresSafeArea())
+            .navigationTitle("Gieß-Erinnerungen")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Fertig") {
+                        showUpcomingReminders = false
+                    }
+                    .foregroundColor(Color("HTWGreen"))
+                }
+            }
+        }
+        .presentationDetents([.medium, .large])
     }
 }
 

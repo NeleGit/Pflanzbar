@@ -6,10 +6,18 @@
 //
 
 import UserNotifications
+import UIKit
 
 // Service for scheduling local watering reminder notifications
 class NotificationService {
     static let shared = NotificationService()
+
+    private let enabledKey = "notificationsEnabled"
+
+    var isEnabled: Bool {
+        get { UserDefaults.standard.object(forKey: enabledKey) as? Bool ?? true }
+        set { UserDefaults.standard.set(newValue, forKey: enabledKey) }
+    }
 
     // Request notification permission
     func requestPermission() {
@@ -22,8 +30,18 @@ class NotificationService {
         }
     }
 
-    // Schedule a watering reminder for a plant
-    func scheduleWateringReminder(plantId: String, plantName: String, room: String?, nextWateringDate: Date, hour: Int = 9, minute: Int = 0) {
+    // Clear the badge number on app icon
+    func clearBadge() {
+        DispatchQueue.main.async {
+            UIApplication.shared.applicationIconBadgeNumber = 0
+        }
+        UNUserNotificationCenter.current().setBadgeCount(0)
+    }
+
+    // Schedule a watering reminder for a plant (always at 9:00)
+    func scheduleWateringReminder(plantId: String, plantName: String, room: String?, nextWateringDate: Date) {
+        guard isEnabled else { return }
+
         let content = UNMutableNotificationContent()
         content.title = "🌿 \(plantName) gießen"
         if let room = room {
@@ -32,12 +50,11 @@ class NotificationService {
             content.body = "\(plantName) braucht heute Wasser!"
         }
         content.sound = .default
-        content.badge = 1
 
-        // Set trigger for the watering date at specified time
+        // Set trigger for the watering date at 9:00
         var dateComponents = Calendar.current.dateComponents([.year, .month, .day], from: nextWateringDate)
-        dateComponents.hour = hour
-        dateComponents.minute = minute
+        dateComponents.hour = 9
+        dateComponents.minute = 0
 
         let trigger = UNCalendarNotificationTrigger(dateMatching: dateComponents, repeats: false)
         let request = UNNotificationRequest(identifier: "watering-\(plantId)", content: content, trigger: trigger)
@@ -45,8 +62,6 @@ class NotificationService {
         UNUserNotificationCenter.current().add(request) { error in
             if let error = error {
                 print("[Notifications] Error scheduling: \(error)")
-            } else {
-                print("[Notifications] Scheduled for \(plantName) on \(nextWateringDate)")
             }
         }
     }
@@ -62,22 +77,22 @@ class NotificationService {
     }
 
     // Schedule reminders for all due plants
-    func scheduleAllReminders(plants: [SavedPlantData], hour: Int = 9, minute: Int = 0) {
-        // First cancel all existing
+    func scheduleAllReminders(plants: [SavedPlantData]) {
+        guard isEnabled else {
+            cancelAll()
+            return
+        }
+
         cancelAll()
 
-        // Schedule new ones for plants with upcoming watering dates
         for plant in plants {
             guard let nextDate = plant.nextWateringDate else { continue }
-            // Only schedule if in the future
             if nextDate > Date() {
                 scheduleWateringReminder(
                     plantId: plant.id.uuidString,
                     plantName: plant.displayName,
                     room: plant.room,
-                    nextWateringDate: nextDate,
-                    hour: hour,
-                    minute: minute
+                    nextWateringDate: nextDate
                 )
             }
         }
@@ -96,8 +111,6 @@ class NotificationService {
         UNUserNotificationCenter.current().add(request) { error in
             if let error = error {
                 print("[Notifications] Test error: \(error)")
-            } else {
-                print("[Notifications] Test notification in 5 seconds!")
             }
         }
     }
