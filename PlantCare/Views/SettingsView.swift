@@ -18,9 +18,7 @@ struct SettingsView: View {
     // Storage access for debug reset
     @EnvironmentObject var plantStorage: PlantStorageService
     // Toggle state for notifications
-    @State private var notificationsEnabled: Bool = true
-    // Default reminder time
-    @State private var reminderTime: Date = Date()
+    @State private var notificationsEnabled: Bool = NotificationService.shared.isEnabled
     // Import
     @State private var showImportPicker: Bool = false
     @State private var importResultMessage: String? = nil
@@ -47,12 +45,14 @@ struct SettingsView: View {
                         Toggle("Gieß-Erinnerungen", isOn: $notificationsEnabled)
                             .tint(Color("HTWGreen"))
                             .padding()
-
-                        if notificationsEnabled {
-                            Divider()
-                            DatePicker("Standard-Uhrzeit", selection: $reminderTime, displayedComponents: .hourAndMinute)
-                                .padding()
-                        }
+                            .onChange(of: notificationsEnabled) { _, newValue in
+                                NotificationService.shared.isEnabled = newValue
+                                if newValue {
+                                    NotificationService.shared.scheduleAllReminders(plants: plantStorage.plants)
+                                } else {
+                                    NotificationService.shared.cancelAll()
+                                }
+                            }
                     }
                     .glassBox(cornerRadius: 14)
                 }

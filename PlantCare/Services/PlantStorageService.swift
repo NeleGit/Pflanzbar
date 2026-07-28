@@ -59,6 +59,14 @@ class PlantStorageService: ObservableObject {
         plants.append(plant)
         savePlants()
         CalendarSyncService.shared.syncPlant(plant)
+        if let nextDate = plant.nextWateringDate {
+            NotificationService.shared.scheduleWateringReminder(
+                plantId: plant.id.uuidString,
+                plantName: plant.displayName,
+                room: plant.room,
+                nextWateringDate: nextDate
+            )
+        }
     }
 
     // Import plants from JSON data (merges, skips duplicates by scientificName)
@@ -103,6 +111,7 @@ class PlantStorageService: ObservableObject {
         plants.removeAll { $0.id == id }
         savePlants()
         CalendarSyncService.shared.removeEvent(for: id)
+        NotificationService.shared.cancelReminder(plantId: id.uuidString)
     }
 
     func updatePlant(_ plant: SavedPlantData) {

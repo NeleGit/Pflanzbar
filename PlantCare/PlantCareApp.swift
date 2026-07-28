@@ -90,6 +90,10 @@ struct PlantCareApp: App {
             } else {
                 MainView()
                     .environmentObject(plantStorage)
+                    .onAppear {
+                        NotificationService.shared.clearBadge()
+                        NotificationService.shared.scheduleAllReminders(plants: plantStorage.plants)
+                    }
             }
         }
         .modelContainer(for: [WishlistPlantItem.self])
