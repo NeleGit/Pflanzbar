@@ -128,74 +128,50 @@ flowchart LR
 
 ---
 
-## 3. Datenmodell (Klassendiagramm)
+## 3. Datenmodell
+
+### SavedPlantData (JSON-Persistenz)
+
+| Feld | Typ | Beschreibung |
+|------|-----|-------------|
+| id | UUID | Eindeutige ID |
+| name | String | Botanischer Name |
+| scientificName | String | Wissenschaftlicher Name |
+| nickname | String? | Spitzname (optional) |
+| room | String? | Raum/Standort |
+| imageURL | String? | API-Bild URL |
+| localImagePath | String? | Lokales Foto |
+| maxLux | Int? | Lichtbedarf (max Lux) |
+| maxSoilMoist | Int? | Bodenfeuchtigkeit |
+| minTemp / maxTemp | Int? | Temperaturbereich |
+| maxHumidity | Int? | Luftfeuchtigkeit |
+| lastWatered | Date? | Letztes Gießdatum |
+| wateringIntervalDays | Int? | Manuelles Intervall |
+| lastDusted | Date? | Letztes Abstauben |
+| lastFertilized | Date? | Letztes Düngen |
+| addedAt | Date | Hinzugefügt am |
+
+**Berechnete Properties:** displayName, calculatedWateringInterval, nextWateringDate, daysUntilWatering, isWateringDue, wateringStatusLabel
+
+### WishlistPlantItem (SwiftData)
+
+| Feld | Typ | Beschreibung |
+|------|-----|-------------|
+| plantName | String | Name |
+| scientificName | String | Wissenschaftlicher Name |
+| imageURL | String? | Bild |
+| addedAt | Date | Hinzugefügt am |
+
+### Services & Beziehungen
 
 ```mermaid
-classDiagram
-    class SavedPlantData {
-        +UUID id
-        +String name
-        +String scientificName
-        +String? nickname
-        +String? room
-        +String? imageURL
-        +String? localImagePath
-        +Int? maxLux
-        +Int? maxSoilMoist
-        +Int? minTemp
-        +Int? maxTemp
-        +Int? maxHumidity
-        +Date? lastWatered
-        +Int? wateringIntervalDays
-        +Date? lastDusted
-        +Date? lastFertilized
-        +Date addedAt
-        +String displayName
-        +Int calculatedWateringInterval
-        +Date? nextWateringDate
-        +Int? daysUntilWatering
-        +Bool isWateringDue
-        +String wateringStatusLabel
-    }
-
-    class WishlistPlantItem {
-        +String plantName
-        +String scientificName
-        +String? imageURL
-        +Date addedAt
-    }
-
-    class PlantStorageService {
-        +[SavedPlantData] plants
-        +[String] rooms
-        +addPlant(SavedPlantData)
-        +removePlant(UUID)
-        +updatePlant(SavedPlantData)
-        +waterPlant(UUID)
-        +dustPlant(UUID)
-        +fertilizePlant(UUID)
-        +importPlants(Data) Int
-    }
-
-    class CalendarSyncService {
-        +syncAllPlants([SavedPlantData])
-        +syncPlant(SavedPlantData)
-        +removeEvent(UUID)
-        -getOrCreateCalendar() EKCalendar?
-        -createEvent() String?
-        -updateEvent()
-    }
-
-    class PlantExportService {
-        +generatePDF(SavedPlantData) Data
-        +generateCollectionPDF([SavedPlantData]) Data
-        +exportJSON([SavedPlantData]) Data?
-    }
-
-    PlantStorageService --> SavedPlantData : verwaltet
-    PlantStorageService --> CalendarSyncService : triggert sync
-    PlantStorageService --> NotificationService : plant notifications
-    PlantExportService --> SavedPlantData : exportiert
+flowchart LR
+    Storage[PlantStorageService] --> Plants[SavedPlantData]
+    Storage --> Calendar[CalendarSyncService]
+    Storage --> Notif[NotificationService]
+    Export[PlantExportService] --> Plants
+    Calendar --> EventKit[Apple Kalender]
+    Notif --> Push[UserNotifications]
 ```
 
 ---
