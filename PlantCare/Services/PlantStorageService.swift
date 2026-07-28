@@ -58,6 +58,7 @@ class PlantStorageService: ObservableObject {
     func addPlant(_ plant: SavedPlantData) {
         plants.append(plant)
         savePlants()
+        CalendarSyncService.shared.syncPlant(plant)
     }
 
     // Import plants from JSON data (merges, skips duplicates by scientificName)

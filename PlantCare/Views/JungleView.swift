@@ -1806,5 +1806,5 @@ private struct WishlistSummaryCard: View {
 #Preview {
     JungleView()
         .environmentObject(PlantStorageService())
-        .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self], inMemory: true)
+        .modelContainer(for: [WishlistPlantItem.self], inMemory: true)
 }

@@ -92,6 +92,6 @@ struct PlantCareApp: App {
                     .environmentObject(plantStorage)
             }
         }
-        .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self])
+        .modelContainer(for: [WishlistPlantItem.self])
     }
 }
