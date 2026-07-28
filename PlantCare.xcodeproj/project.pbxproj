@@ -295,6 +295,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PlantCare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pflanzbar;
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Pflanzbar uses calendar access to add plant care reminders to your calendar.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pflanzbar uses the camera to scan and identify your plants.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pflanzbar uses your location to adapt plant care reminders to your local conditions.";
@@ -335,6 +336,7 @@
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = PlantCare/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = Pflanzbar;
 				INFOPLIST_KEY_NSCalendarsWriteOnlyAccessUsageDescription = "Pflanzbar uses calendar access to add plant care reminders to your calendar.";
 				INFOPLIST_KEY_NSCameraUsageDescription = "Pflanzbar uses the camera to scan and identify your plants.";
 				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Pflanzbar uses your location to adapt plant care reminders to your local conditions.";
