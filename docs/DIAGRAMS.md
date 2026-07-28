@@ -5,21 +5,23 @@
 ```mermaid
 graph LR
     subgraph Pflanzbar App
-        UC1[Pflanze scannen]
+        UC1[Pflanze per Kamera scannen]
         UC2[Pflanze manuell suchen]
         UC3[Pflanze zur Sammlung hinzufügen]
-        UC4[Sammlung verwalten]
+        UC4[Sammlung verwalten & Räume organisieren]
         UC5[Gieß-Erinnerung erhalten]
-        UC6[Pflanze gießen/düngen/abstauben]
+        UC6[Pflanze gießen / düngen / abstauben]
         UC7[Wunschliste verwalten]
-        UC8[Wetter anzeigen]
+        UC8[Wetter & Gießhinweise anzeigen]
         UC9[Pflanzen-Quiz spielen]
         UC10[Tipps & Tricks lesen]
-        UC11[Sammlung exportieren]
-        UC12[Sammlung importieren]
-        UC13[Kalender synchronisieren]
-        UC14[Widget nutzen]
-        UC15[Action Button / Shortcuts]
+        UC11[Sammlung exportieren als PDF / JSON]
+        UC12[Sammlung importieren aus JSON]
+        UC13[Gießtermine im Apple Kalender sehen]
+        UC14[Widget mit Gieß-Aufgaben nutzen]
+        UC15[Scanner per Action Button / Shortcut öffnen]
+        UC16[Pflanzeninfos auf Deutsch übersetzen]
+        UC17[Eigenes Pflanzenfoto hinzufügen]
     end
 
     User((Nutzer))
@@ -38,19 +40,23 @@ graph LR
     User --> UC13
     User --> UC14
     User --> UC15
+    User --> UC16
+    User --> UC17
 
     PlantNet[PlantNet API]
     Plantbook[Open Plantbook API]
     Wikipedia[Wikipedia API]
     OpenMeteo[Open-Meteo API]
     AppleCalendar[Apple Kalender]
+    Translation[Apple Translation]
 
     UC1 --> PlantNet
+    UC1 --> Plantbook
+    UC1 --> Wikipedia
     UC2 --> Plantbook
-    UC3 --> Plantbook
-    UC3 --> Wikipedia
     UC8 --> OpenMeteo
     UC13 --> AppleCalendar
+    UC16 --> Translation
 ```
 
 ---
@@ -58,78 +64,66 @@ graph LR
 ## 2. Architektur-Diagramm
 
 ```mermaid
-graph TB
-    subgraph Presentation Layer
-        HomeView[HomeView]
-        ScanView[ScanView]
-        JungleView[JungleView / Entdecken]
-        PlanView[PlanView / Sammlung]
-        SettingsView[SettingsView]
-        PlantCardView[PlantCardView]
-        PlantDetailSheet[PlantDetailSheet]
+flowchart LR
+    subgraph Views["Views (SwiftUI)"]
+        V1[HomeView]
+        V2[ScanView]
+        V3[JungleView]
+        V4[PlanView]
+        V5[SettingsView]
+        V6[PlantCardView]
+        V7[PlantDetailSheet]
     end
 
-    subgraph Service Layer
-        PlantNetService[PlantNetService]
-        PlantbookService[OpenPlantbookService]
-        WikiService[WikipediaService]
-        WeatherService[WeatherService]
-        StorageService[PlantStorageService]
-        NotificationService[NotificationService]
-        CalendarService[CalendarSyncService]
-        ExportService[PlantExportService]
-        LocationManager[HomeLocationManager]
+    subgraph Services["Services"]
+        S1[PlantNetService]
+        S2[OpenPlantbookService]
+        S3[WikipediaService]
+        S4[WeatherService]
+        S5[PlantStorageService]
+        S6[NotificationService]
+        S7[CalendarSyncService]
+        S8[PlantExportService]
     end
 
-    subgraph Data Layer
-        JSON[(plants.json / rooms.json)]
-        SwiftData[(SwiftData - Wunschliste)]
-        UserDefaults[(UserDefaults - Settings)]
-        Photos[(Documents - Fotos)]
+    subgraph Storage["Persistenz"]
+        D1[(plants.json)]
+        D2[(rooms.json)]
+        D3[(SwiftData)]
+        D4[(Fotos)]
     end
 
-    subgraph External APIs
-        PlantNet[PlantNet API]
-        Plantbook[Open Plantbook API]
-        Wikipedia[Wikipedia EN]
-        OpenMeteo[Open-Meteo API]
+    subgraph APIs["Externe APIs"]
+        A1[PlantNet]
+        A2[Open Plantbook]
+        A3[Wikipedia EN]
+        A4[Open-Meteo]
     end
 
-    subgraph Apple Frameworks
-        EventKit[EventKit - Kalender]
-        Translation[Translation - Übersetzung]
-        AVFoundation[AVFoundation - Kamera]
-        CoreLocation[CoreLocation - Standort]
-        UserNotifications[UserNotifications - Push]
-        TipKit[TipKit - Onboarding]
-        WidgetKit[WidgetKit - Widget]
+    subgraph System["Apple Frameworks"]
+        F1[EventKit]
+        F2[Translation]
+        F3[AVFoundation]
+        F4[CoreLocation]
+        F5[UserNotifications]
+        F6[WidgetKit]
     end
 
-    HomeView --> WeatherService
-    HomeView --> StorageService
-    ScanView --> PlantNetService
-    ScanView --> AVFoundation
-    PlantCardView --> PlantbookService
-    PlantCardView --> WikiService
-    PlantCardView --> Translation
-    PlanView --> StorageService
-    PlanView --> ExportService
-    PlantDetailSheet --> StorageService
-    PlantDetailSheet --> CalendarService
-    SettingsView --> StorageService
-
-    PlantNetService --> PlantNet
-    PlantbookService --> Plantbook
-    WikiService --> Wikipedia
-    WeatherService --> OpenMeteo
-    LocationManager --> CoreLocation
-
-    StorageService --> JSON
-    StorageService --> Photos
-    StorageService --> CalendarService
-    StorageService --> NotificationService
-    CalendarService --> EventKit
-    NotificationService --> UserNotifications
+    Views --> Services
+    Services --> Storage
+    S1 --> A1
+    S2 --> A2
+    S3 --> A3
+    S4 --> A4
+    S5 --> D1
+    S5 --> D2
+    S5 --> D4
+    S7 --> F1
+    S6 --> F5
+    V2 --> F3
+    V6 --> F2
+    S4 --> F4
+```
 ```
 
 ---
