@@ -428,34 +428,6 @@ struct PlantCardView: View {
 
     // MARK: - Subviews
 
-    @ViewBuilder
-    private var plantImage: some View {
-        if let imageURL = imageURL, let url = URL(string: imageURL) {
-            AsyncImage(url: url) { image in
-                image
-                    .resizable()
-                    .scaledToFill()
-                    .frame(maxWidth: .infinity, maxHeight: 280)
-                    .clipped()
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-            } placeholder: {
-                RoundedRectangle(cornerRadius: 16)
-                    .fill(Color("Sand").opacity(0.5))
-                    .frame(height: 280)
-                    .overlay(ProgressView())
-            }
-        } else {
-            RoundedRectangle(cornerRadius: 16)
-                .fill(Color("DarkGreen").opacity(0.1))
-                .frame(height: 200)
-                .overlay(
-                    Image(systemName: "leaf.fill")
-                        .font(.system(size: 60))
-                        .foregroundColor(Color("HTWGreen").opacity(0.4))
-                )
-        }
-    }
-
     private var careValuesContent: some View {
         VStack(spacing: 0) {
                 // Difficulty
@@ -699,24 +671,6 @@ struct PlantCardView: View {
         }
     }
 
-    @ViewBuilder
-    private var wikiLink: some View {
-        if let wikiURL = wikiURL, let url = URL(string: wikiURL) {
-            Link(destination: url) {
-                HStack(spacing: 8) {
-                    Image(systemName: "link")
-                    Text("Auf Wikipedia ansehen")
-                }
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundColor(Color("HTWGreen"))
-                .padding(.vertical, 12)
-                .frame(maxWidth: .infinity)
-                .background(Color("HTWGreen").opacity(0.1))
-                .clipShape(RoundedRectangle(cornerRadius: 10))
-            }
-        }
-    }
-
     private var hasCareValues: Bool {
         minLux != nil || minTemp != nil || minHumidity != nil || maxSoilMoist != nil || minSoilEc != nil
     }
@@ -761,5 +715,5 @@ struct PlantCardView: View {
             maxSoilMoist: 45
         )
     }
-    .modelContainer(for: [WishlistPlantItem.self, CollectionPlantItem.self], inMemory: true)
+    .modelContainer(for: [WishlistPlantItem.self], inMemory: true)
 }
